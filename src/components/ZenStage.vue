@@ -1,0 +1,453 @@
+<script setup lang="ts">
+import { computed, toRef } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useEncodeTimer } from '@/composables/useEncodeTimer';
+import { useSettingsStore } from '@/stores/useSettingsStore';
+import { useZenStore } from '@/stores/useZenStore';
+import TimerLine from './TimerLine.vue';
+
+const { t } = useI18n();
+const zenStore = useZenStore();
+const settingsStore = useSettingsStore();
+
+const durationSeconds = computed<number>(() => settingsStore.settings.encodeDurationSeconds);
+
+const { remainingRatio } = useEncodeTimer({
+  streamState: toRef(zenStore, 'streamState'),
+  encodeCycleId: toRef(zenStore, 'encodeCycleId'),
+  durationSeconds,
+  onComplete: () => zenStore.enterMasked(),
+});
+
+const isIdle = computed<boolean>(() => zenStore.streamState === 'IDLE');
+const isEncode = computed<boolean>(() => zenStore.streamState === 'ENCODE');
+const isMasked = computed<boolean>(() => zenStore.streamState === 'MASKED');
+const isReveal = computed<boolean>(() => zenStore.streamState === 'REVEAL');
+const showSpanishContent = computed<boolean>(() => isEncode.value || isReveal.value);
+
+function handleCardClick(): void {
+  if (isMasked.value) {
+    zenStore.enterReveal();
+  }
+}
+
+function handleSpeakClick(event: MouseEvent): void {
+  event.stopPropagation();
+  zenStore.speakCurrentWord();
+}
+</script>
+
+<template>
+  <main id="main-content" class="zen-stage">
+    <Transition name="zen-fade" mode="out-in">
+      <!-- IDLE / WELCOME STATE -->
+      <div v-if="isIdle" key="idle" class="idle-container">
+        <button
+          id="start-stream-button"
+          type="button"
+          class="play-button"
+          data-testid="start-stream-button"
+          :aria-label="t('stage.startStream')"
+          @click="zenStore.startStream()"
+        >
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+            class="play-icon"
+          >
+            <polygon points="7 4 20 12 7 20 7 4" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- ACTIVE CARD STREAM (ENCODE / MASKED / REVEAL) -->
+      <section
+        v-else-if="zenStore.currentCard"
+        key="active"
+        class="card-shell"
+        :data-stream-state="zenStore.streamState"
+        data-testid="zen-card-shell"
+        aria-live="polite"
+      >
+        <div
+          class="zen-card"
+          :class="{ 'zen-card--interactive': isMasked }"
+          :role="isMasked ? 'button' : undefined"
+          :tabindex="isMasked ? 0 : undefined"
+          :aria-label="isMasked ? t('stage.revealCard') : undefined"
+          data-testid="zen-card"
+          @click="handleCardClick"
+          @keydown.enter.prevent="handleCardClick"
+        >
+          <TimerLine :remaining-ratio="remainingRatio" :visible="isEncode" />
+
+          <div class="card-inner" :class="{ 'card-inner--masked': isMasked }">
+            <!-- Spanish Word + Discrete Speaker -->
+            <div
+              class="spanish-block"
+              :class="{ 'is-faded-out': !showSpanishContent }"
+              :aria-hidden="!showSpanishContent"
+            >
+              <p class="spanish-word" lang="es" data-testid="spanish-word">
+                {{ zenStore.currentCard.es }}
+              </p>
+
+              <button
+                id="speak-word-button"
+                type="button"
+                class="speaker-button"
+                data-zen-control="speaker"
+                data-testid="speak-word-button"
+                :tabindex="showSpanishContent ? 0 : -1"
+                :aria-label="t('stage.speakWord', { word: zenStore.currentCard.es })"
+                @click="handleSpeakClick"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- English Cue (Always visible across ENCODE, MASKED, REVEAL) -->
+            <p
+              class="english-translation"
+              :class="{ 'english-translation--masked': isMasked }"
+              data-testid="english-cue"
+            >
+              {{ zenStore.currentCard.en }}
+            </p>
+
+            <!-- Example Sentence Block -->
+            <div
+              v-if="zenStore.currentCard.exampleEs || zenStore.currentCard.exampleEn"
+              class="example-block"
+              :class="{ 'is-faded-out': !showSpanishContent }"
+              :aria-hidden="!showSpanishContent"
+            >
+              <span class="joinery-rule" aria-hidden="true"></span>
+              <p
+                v-if="zenStore.currentCard.exampleEs"
+                class="example-es"
+                lang="es"
+                data-testid="example-es"
+              >
+                {{ zenStore.currentCard.exampleEs }}
+              </p>
+              <p v-if="zenStore.currentCard.exampleEn" class="example-en" data-testid="example-en">
+                {{ zenStore.currentCard.exampleEn }}
+              </p>
+            </div>
+          </div>
+
+          <p class="masked-hint" :class="{ 'is-faded-out': !isMasked }" :aria-hidden="!isMasked">
+            {{ t('stage.maskedHint') }}
+          </p>
+        </div>
+
+        <!-- REVEAL Grading Controls (Strictly hidden outside REVEAL via opacity fade) -->
+        <div
+          class="grade-bar"
+          :class="{ 'grade-bar--visible': isReveal }"
+          :aria-hidden="!isReveal"
+          data-testid="grade-bar"
+        >
+          <button
+            id="grade-forgot-button"
+            type="button"
+            class="grade-button grade-button--forgot"
+            :tabindex="isReveal ? 0 : -1"
+            :aria-label="t('stage.forgotAria')"
+            data-testid="grade-forgot-button"
+            @click="zenStore.gradeCurrentCard('forgot')"
+          >
+            <span class="grade-arrow" aria-hidden="true">&larr;</span>
+            <span>{{ t('stage.forgot') }}</span>
+          </button>
+
+          <button
+            id="grade-remembered-button"
+            type="button"
+            class="grade-button grade-button--remembered"
+            :tabindex="isReveal ? 0 : -1"
+            :aria-label="t('stage.rememberedAria')"
+            data-testid="grade-remembered-button"
+            @click="zenStore.gradeCurrentCard('remembered')"
+          >
+            <span>{{ t('stage.remembered') }}</span>
+            <span class="grade-arrow" aria-hidden="true">&rarr;</span>
+          </button>
+        </div>
+      </section>
+
+      <p v-else key="empty" class="empty-message">{{ t('stage.emptyCatalog') }}</p>
+    </Transition>
+  </main>
+</template>
+
+<style scoped>
+.zen-stage {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4) var(--space-4) var(--space-7);
+}
+
+.idle-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 18rem;
+}
+
+.play-button {
+  width: 4.75rem;
+  height: 4.75rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  transition: opacity var(--transition-fade);
+}
+
+.play-button:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.play-button:active {
+  background-color: var(--color-surface-active);
+}
+
+.play-icon {
+  margin-left: 3px;
+}
+
+.card-shell {
+  width: 100%;
+  max-width: var(--card-max-width);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.zen-card {
+  position: relative;
+  width: 100%;
+  min-height: clamp(20rem, 48dvh, 26rem);
+  padding: var(--space-7) var(--space-5) var(--space-6);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;
+}
+
+.zen-card--interactive {
+  cursor: pointer;
+}
+
+.zen-card--interactive:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.card-inner {
+  width: 100%;
+  max-width: 31rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.spanish-block {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  opacity: 1;
+  transition: opacity var(--transition-fade);
+}
+
+.spanish-word {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-word);
+  font-weight: 400;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-word);
+  color: var(--color-text-primary);
+}
+
+.speaker-button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  transition: opacity var(--transition-fade);
+}
+
+.speaker-button:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-surface-hover);
+}
+
+.english-translation {
+  margin: 0;
+  font-size: var(--text-translation);
+  font-weight: 400;
+  line-height: var(--leading-snug);
+  color: var(--color-text-secondary);
+  transition:
+    opacity var(--transition-fade),
+    color var(--transition-fade);
+}
+
+.english-translation--masked {
+  font-family: var(--font-serif);
+  font-size: var(--text-masked-cue);
+  color: var(--color-text-primary);
+}
+
+.example-block {
+  width: 100%;
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  opacity: 1;
+  transition: opacity var(--transition-fade);
+}
+
+.joinery-rule {
+  display: block;
+  width: 2.25rem;
+  height: 1px;
+  margin-bottom: var(--space-2);
+  background-color: var(--color-hairline);
+}
+
+.example-es {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-example-es);
+  font-style: italic;
+  line-height: var(--leading-relaxed);
+  color: var(--color-text-primary);
+}
+
+.example-en {
+  margin: 0;
+  font-size: var(--text-example-en);
+  line-height: var(--leading-relaxed);
+  color: var(--color-text-secondary);
+}
+
+.masked-hint {
+  position: absolute;
+  bottom: var(--space-4);
+  left: 0;
+  right: 0;
+  margin: 0;
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  color: var(--color-text-secondary);
+  opacity: 0.72;
+  transition: opacity var(--transition-fade);
+}
+
+.is-faded-out {
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.grade-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-fade);
+}
+
+.grade-bar--visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.grade-button {
+  flex: 1;
+  max-width: 11.5rem;
+  min-height: 2.875rem;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  background-color: var(--color-surface);
+  transition: opacity var(--transition-fade);
+}
+
+.grade-button--forgot {
+  color: var(--color-cue);
+}
+
+.grade-button--forgot:hover {
+  background-color: var(--color-cue-subtle);
+}
+
+.grade-button--remembered {
+  color: var(--color-accent);
+}
+
+.grade-button--remembered:hover {
+  background-color: var(--color-accent-subtle);
+}
+
+.grade-arrow {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.empty-message {
+  color: var(--color-text-secondary);
+}
+
+@media (min-width: 640px) {
+  .zen-card {
+    padding: var(--space-8) var(--space-7) var(--space-7);
+  }
+}
+</style>

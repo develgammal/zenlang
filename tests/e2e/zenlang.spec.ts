@@ -1,0 +1,119 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('ZenLang critical user journeys', () => {
+  test('completes IDLE -> ENCODE -> MASKED -> REVEAL -> Remembered & Forgot flow with 350ms debounce', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.clock.install();
+    await page.goto('/');
+
+    // 1. IDLE state: calm blank screen with single Play icon
+    const playButton = page.getByTestId('start-stream-button');
+    await expect(playButton).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'ZenLang' })).toBeVisible();
+
+    // Start via Play click -> ENCODE
+    await playButton.click();
+    const cardShell = page.getByTestId('zen-card-shell');
+    await expect(cardShell).toHaveAttribute('data-stream-state', 'ENCODE');
+
+    const firstSpanishWord = await page.getByTestId('spanish-word').textContent();
+    expect(firstSpanishWord?.trim().length).toBeGreaterThan(0);
+    await expect(page.getByTestId('english-cue')).toBeVisible();
+    await expect(page.getByTestId('encode-timer-line')).toBeVisible();
+    await expect(page.getByTestId('speak-word-button')).toBeVisible();
+
+    // 2. Advance 30s encode timer -> automatically transitions to MASKED (never auto-advances)
+    await page.clock.runFor(30_200);
+    await expect(cardShell).toHaveAttribute('data-stream-state', 'MASKED');
+
+    // Wait an extended period to verify MASKED waits indefinitely
+    await page.clock.runFor(120_000);
+    await expect(cardShell).toHaveAttribute('data-stream-state', 'MASKED');
+
+    // 3. Space reveals Spanish word and enters REVEAL
+    await page.keyboard.press('Space');
+    await expect(cardShell).toHaveAttribute('data-stream-state', 'REVEAL');
+
+    // 350ms debounce protects against accidental double-tap
+    await page.clock.runFor(100);
+    await page.keyboard.press('Space');
+    await expect(cardShell).toHaveAttribute('data-stream-state', 'REVEAL');
+    await expect(page.getByTestId('spanish-word')).toHaveText(firstSpanishWord ?? '');
+
+    // After 350ms debounce, ArrowRight grades Remembered -> immediately loads next word in ENCODE
+    await page.clock.runFor(300);
+    await page.keyboard.press('ArrowRight');
+    await expect(cardShell).toHaveAttribute('data-stream-state', 'ENCODE');
+
+    const secondSpanishWord = await page.getByTestId('spanish-word').textContent();
+    expect(secondSpanishWord).not.toBe(firstSpanishWord);
+
+    // Verify Forgot button path as well
+    await page.clock.runFor(30_200);
+    await expect(cardShell).toHaveAttribute('data-stream-state', 'MASKED');
+    await page.getByTestId('zen-card').click();
+    await expect(cardShell).toHaveAttribute('data-stream-state', 'REVEAL');
+    await page.clock.runFor(400);
+    await page.getByTestId('grade-forgot-button').click();
+    await expect(cardShell).toHaveAttribute('data-stream-state', 'ENCODE');
+
+    expect(errors).toEqual([]);
+  });
+
+  test('supports theme toggle, vocal/silent mode, encode duration, custom words, and persistence', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('/');
+
+    // Toggle silent mode from top utility bar
+    const vocalToggle = page.getByTestId('vocal-mode-toggle');
+    await expect(vocalToggle).toHaveAttribute('aria-pressed', 'true');
+    await vocalToggle.click();
+    await expect(vocalToggle).toHaveAttribute('aria-pressed', 'false');
+
+    // Open settings drawer
+    await page.getByTestId('settings-toggle').click();
+    await expect(page.getByTestId('settings-drawer')).toBeVisible();
+
+    // Switch to Sumi Dark theme
+    await page.getByTestId('theme-dark').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    // Switch encode duration to 10s
+    await page.getByTestId('duration-10').click();
+    await expect(page.getByTestId('duration-10')).toHaveAttribute('aria-checked', 'true');
+
+    // Add a custom word via bulk paste input
+    await page
+      .getByTestId('custom-words-textarea')
+      .fill(
+        'el sosiego | stillness | Busco un momento de sosiego. | I seek a moment of stillness.',
+      );
+    await page.getByTestId('add-custom-words-button').click();
+    await expect(page.getByTestId('custom-words-feedback')).toContainText('1');
+
+    // Close drawer via Escape
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings-drawer')).toBeHidden();
+
+    // Reload page and confirm persistence
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByTestId('vocal-mode-toggle')).toHaveAttribute('aria-pressed', 'false');
+
+    // Start stream with Space and confirm the custom word surfaces immediately
+    await page.keyboard.press('Space');
+    await expect(page.getByTestId('zen-card-shell')).toHaveAttribute('data-stream-state', 'ENCODE');
+    await expect(page.getByTestId('spanish-word')).toHaveText('el sosiego');
+    await expect(page.getByTestId('english-cue')).toHaveText('stillness');
+
+    expect(errors).toEqual([]);
+  });
+});

@@ -1,0 +1,73 @@
+{
+  "app": {
+    "name": "ZenLang",
+    "skipToMain": "Skip to main content"
+  },
+  "header": {
+    "vocalModeOn": "Vocal mode enabled. Switch to silent mode.",
+    "vocalModeOff": "Silent mode enabled. Switch to vocal mode.",
+    "openSettings": "Open settings",
+    "reconnectFolder": "Reconnect local folder"
+  },
+  "stage": {
+    "startStream": "Begin vocabulary stream",
+    "playLabel": "Start",
+    "speakWord": "Pronounce {word}",
+    "maskedHint": "Space or tap to reveal",
+    "revealCard": "Reveal Spanish word",
+    "forgot": "Forgot",
+    "remembered": "Remembered",
+    "forgotAria": "Mark as forgotten (Left Arrow)",
+    "rememberedAria": "Mark as remembered (Right Arrow or Space)",
+    "timerLabel": "Encoding time remaining",
+    "emptyCatalog": "No vocabulary available."
+  },
+  "settings": {
+    "title": "Settings",
+    "close": "Close settings",
+    "encodeDuration": {
+      "label": "Encode duration",
+      "seconds": "{count}s"
+    },
+    "theme": {
+      "label": "Surface",
+      "light": "Washi Light",
+      "dark": "Sumi Dark"
+    },
+    "speech": {
+      "voiceLabel": "Spanish voice",
+      "defaultVoice": "System default (Spanish)",
+      "noVoices": "No Spanish voices detected",
+      "rateLabel": "Speech speed",
+      "rateSlow": "0.85x",
+      "rateNormal": "1.0x"
+    },
+    "folderSync": {
+      "label": "Local folder sync",
+      "choose": "Choose folder",
+      "change": "Change folder",
+      "reconnect": "Reconnect folder",
+      "disconnect": "Disconnect",
+      "connectedTo": "Syncing to {folder}",
+      "needsPermission": "Permission paused for {folder}",
+      "disconnected": "Saving in browser storage",
+      "unsupported": "Folder picker unavailable in this browser. Use JSON backup below.",
+      "error": "Could not access local folder"
+    },
+    "customWords": {
+      "label": "Add custom words",
+      "hint": "One per line: es | en | exampleEs | exampleEn",
+      "placeholder": "el sosiego | stillness; calm | Busco un momento de sosiego. | I seek a moment of stillness.",
+      "addButton": "Add words",
+      "addedMessage": "Added {count} word(s).",
+      "invalidMessage": "Enter at least es | en on a line."
+    },
+    "backup": {
+      "label": "Backup",
+      "export": "Export JSON",
+      "import": "Import JSON",
+      "importSuccess": "Data imported.",
+      "importError": "Invalid ZenLang backup file."
+    }
+  }
+}

@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createDefaultSettings,
+  parseCustomWordsInput,
+  validatePersistedData,
+} from '@/utils/customWords';
+
+describe('customWords & backup validation', () => {
+  it('parses single and bulk custom word entries with pipe delimiters', () => {
+    const input = [
+      'el sosiego | stillness; calm | Busco un momento de sosiego. | I seek a moment of stillness.',
+      'la brisa | breeze',
+      '   ',
+      'invalid line without separator',
+      'el sendero | trail | Seguimos el sendero. | We followed the trail.',
+    ].join('\n');
+
+    const result = parseCustomWordsInput(input);
+    expect(result.entries).toHaveLength(3);
+    expect(result.skippedLines).toBe(1);
+    expect(result.entries[0]).toEqual({
+      es: 'el sosiego',
+      en: 'stillness; calm',
+      exampleEs: 'Busco un momento de sosiego.',
+      exampleEn: 'I seek a moment of stillness.',
+    });
+    expect(result.entries[1]).toEqual({
+      es: 'la brisa',
+      en: 'breeze',
+      exampleEs: '',
+      exampleEn: '',
+    });
+  });
+
+  it('validates well-formed v1 backup payloads and rejects malformed data', () => {
+    const validPayload = {
+      version: 1,
+      updatedAt: 1_700_000_000_000,
+      settings: createDefaultSettings(),
+      session: { lastActivityAt: 1_700_000_000_000, reviewStreakInCycle: 2 },
+      cards: {
+        'es-0001': {
+          id: 'es-0001',
+          rank: 1,
+          stage: 2,
+          intervalDays: 3,
+          recoveryIntervalDays: null,
+          lastReviewedAt: 1_700_000_000_000,
+          nextDueAt: 1_700_259_200_000,
+          lapsedToday: false,
+          cardsSinceLapse: 0,
+          lapsesTodayCount: 0,
+        },
+      },
+      customWords: [],
+    };
+
+    const validated = validatePersistedData(validPayload);
+    expect(validated).not.toBeNull();
+    expect(validated?.cards['es-0001']?.stage).toBe(2);
+
+    expect(validatePersistedData(null)).toBeNull();
+    expect(validatePersistedData({ version: 2 })).toBeNull();
+    expect(validatePersistedData({ version: 1, session: 'bad' })).toBeNull();
+  });
+});
