@@ -2,6 +2,8 @@
 import { computed, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useEncodeTimer } from '@/composables/useEncodeTimer';
+import { useSwipeStream } from '@/composables/useSwipeStream';
+import { useTouchDevice } from '@/composables/useTouchDevice';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useZenStore } from '@/stores/useZenStore';
 import TimerLine from './TimerLine.vue';
@@ -9,6 +11,7 @@ import TimerLine from './TimerLine.vue';
 const { t } = useI18n();
 const zenStore = useZenStore();
 const settingsStore = useSettingsStore();
+const { isTouchDevice } = useTouchDevice();
 
 const durationSeconds = computed<number>(() => settingsStore.settings.encodeDurationSeconds);
 
@@ -25,9 +28,55 @@ const isMasked = computed<boolean>(() => zenStore.streamState === 'MASKED');
 const isReveal = computed<boolean>(() => zenStore.streamState === 'REVEAL');
 const showSpanishContent = computed<boolean>(() => isEncode.value || isReveal.value);
 
+const { onTouchStart, onTouchEnd, onTouchCancel, wasRecentSwipe } = useSwipeStream({
+  onSwipeRight: () => {
+    if (settingsStore.drawerOpen) {
+      return;
+    }
+    if (isEncode.value) {
+      zenStore.markKnownDuringEncode();
+    } else if (isMasked.value) {
+      zenStore.enterReveal();
+    } else if (isReveal.value) {
+      zenStore.gradeCurrentCard('remembered');
+    }
+  },
+  onSwipeLeft: () => {
+    if (settingsStore.drawerOpen) {
+      return;
+    }
+    if (isMasked.value) {
+      zenStore.enterReveal();
+    } else if (isReveal.value) {
+      zenStore.gradeCurrentCard('forgot');
+    }
+  },
+  onSwipeUp: () => {
+    if (!settingsStore.drawerOpen && showSpanishContent.value) {
+      zenStore.speakCurrentWord();
+    }
+  },
+  onSwipeDown: () => {
+    if (!settingsStore.drawerOpen && showSpanishContent.value) {
+      zenStore.speakCurrentSentence();
+    }
+  },
+});
+
 function handleCardClick(): void {
+  if (wasRecentSwipe()) {
+    return;
+  }
   if (isMasked.value) {
     zenStore.enterReveal();
+    return;
+  }
+  if (isTouchDevice.value) {
+    if (isEncode.value) {
+      zenStore.markKnownDuringEncode();
+    } else if (isReveal.value) {
+      zenStore.gradeCurrentCard('remembered');
+    }
   }
 }
 
@@ -80,13 +129,19 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
       >
         <div
           class="zen-card"
-          :class="{ 'zen-card--interactive': isMasked }"
+          :class="{
+            'zen-card--interactive': isMasked || isTouchDevice,
+            'zen-card--touch': isTouchDevice,
+          }"
           :role="isMasked ? 'button' : undefined"
           :tabindex="isMasked ? 0 : undefined"
           :aria-label="isMasked ? t('stage.revealCard') : undefined"
           data-testid="zen-card"
           @click="handleCardClick"
           @keydown.enter.prevent="handleCardClick"
+          @touchstart.passive="onTouchStart"
+          @touchend="onTouchEnd"
+          @touchcancel="onTouchCancel"
         >
           <TimerLine :remaining-ratio="remainingRatio" :visible="isEncode" />
 
@@ -108,8 +163,16 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
                 data-zen-control="speaker"
                 data-testid="speak-word-button"
                 :tabindex="showSpanishContent ? 0 : -1"
-                :aria-label="t('stage.speakWord', { word: zenStore.currentCard.es })"
-                :title="t('stage.speakWord', { word: zenStore.currentCard.es })"
+                :aria-label="
+                  isTouchDevice
+                    ? t('stage.speakWordTouch', { word: zenStore.currentCard.es })
+                    : t('stage.speakWord', { word: zenStore.currentCard.es })
+                "
+                :title="
+                  isTouchDevice
+                    ? t('stage.speakWordTouch', { word: zenStore.currentCard.es })
+                    : t('stage.speakWord', { word: zenStore.currentCard.es })
+                "
                 @mousedown.prevent
                 @click="handleSpeakClick"
               >
@@ -127,7 +190,27 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                   <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                 </svg>
-                <kbd class="keycap keycap--micro" aria-hidden="true">
+                <span
+                  v-if="isTouchDevice"
+                  class="gesture-badge gesture-badge--micro"
+                  aria-hidden="true"
+                >
+                  <svg
+                    width="11"
+                    height="11"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none" />
+                    <line x1="12" y1="15" x2="12" y2="5" />
+                    <polyline points="7 10 12 5 17 10" />
+                  </svg>
+                </span>
+                <kbd v-else class="keycap keycap--micro" aria-hidden="true">
                   <svg
                     width="10"
                     height="10"
@@ -173,8 +256,10 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
                   data-zen-control="speaker"
                   data-testid="speak-sentence-button"
                   :tabindex="showSpanishContent ? 0 : -1"
-                  :aria-label="t('stage.speakSentence')"
-                  :title="t('stage.speakSentence')"
+                  :aria-label="
+                    isTouchDevice ? t('stage.speakSentenceTouch') : t('stage.speakSentence')
+                  "
+                  :title="isTouchDevice ? t('stage.speakSentenceTouch') : t('stage.speakSentence')"
                   @mousedown.prevent
                   @click="handleSpeakSentenceClick"
                 >
@@ -192,7 +277,27 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                     <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                   </svg>
-                  <kbd class="keycap keycap--micro" aria-hidden="true">
+                  <span
+                    v-if="isTouchDevice"
+                    class="gesture-badge gesture-badge--micro"
+                    aria-hidden="true"
+                  >
+                    <svg
+                      width="11"
+                      height="11"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none" />
+                      <line x1="12" y1="9" x2="12" y2="19" />
+                      <polyline points="17 14 12 19 7 14" />
+                    </svg>
+                  </span>
+                  <kbd v-else class="keycap keycap--micro" aria-hidden="true">
                     <svg
                       width="10"
                       height="10"
@@ -219,38 +324,65 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             class="stage-hint"
             :class="{ 'is-faded-out': !isEncode }"
             :aria-hidden="!isEncode"
-            :aria-label="t('stage.encodeHintAria')"
+            :aria-label="isTouchDevice ? t('stage.encodeHintAriaTouch') : t('stage.encodeHintAria')"
             data-testid="encode-hint"
           >
-            <kbd class="keycap keycap--space" aria-hidden="true">
-              <svg
-                width="18"
-                height="12"
-                viewBox="0 0 24 14"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M3 6v3.5A1.5 1.5 0 0 0 4.5 11h15a1.5 1.5 0 0 0 1.5-1.5V6" />
-              </svg>
-            </kbd>
-            <kbd class="keycap" aria-hidden="true">
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
-            </kbd>
+            <template v-if="isTouchDevice">
+              <span class="gesture-badge gesture-badge--tap" aria-hidden="true">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
+                  <circle cx="12" cy="12" r="9" stroke-width="1.8" opacity="0.55" />
+                </svg>
+                <span>{{ t('stage.tapLabel') }}</span>
+              </span>
+              <span class="gesture-badge" aria-hidden="true">
+                <svg
+                  width="13"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="4" cy="12" r="1.5" fill="currentColor" stroke="none" />
+                  <line x1="8" y1="12" x2="20" y2="12" />
+                  <polyline points="14 6 20 12 14 18" />
+                </svg>
+              </span>
+            </template>
+            <template v-else>
+              <kbd class="keycap keycap--space" aria-hidden="true">
+                <svg
+                  width="18"
+                  height="12"
+                  viewBox="0 0 24 14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 6v3.5A1.5 1.5 0 0 0 4.5 11h15a1.5 1.5 0 0 0 1.5-1.5V6" />
+                </svg>
+              </kbd>
+              <kbd class="keycap" aria-hidden="true">
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </kbd>
+            </template>
             <span>{{ t('stage.encodeHintSuffix') }}</span>
           </p>
 
@@ -258,10 +390,80 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             class="stage-hint"
             :class="{ 'is-faded-out': !isMasked }"
             :aria-hidden="!isMasked"
-            :aria-label="t('stage.maskedHintAria')"
+            :aria-label="isTouchDevice ? t('stage.maskedHintAriaTouch') : t('stage.maskedHintAria')"
             data-testid="masked-hint"
           >
-            <kbd class="keycap keycap--any" aria-hidden="true">{{ t('stage.maskedHintKey') }}</kbd>
+            <template v-if="isTouchDevice">
+              <span class="gesture-badge gesture-badge--tap" aria-hidden="true">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
+                  <circle cx="12" cy="12" r="9" stroke-width="1.8" opacity="0.55" />
+                </svg>
+                <span>{{ t('stage.tapLabel') }}</span>
+              </span>
+              <span class="gesture-badge" aria-hidden="true">
+                <svg
+                  width="14"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <polyline points="8 7 3 12 8 17" />
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <polyline points="16 7 21 12 16 17" />
+                </svg>
+              </span>
+            </template>
+            <template v-else>
+              <kbd class="keycap" aria-hidden="true">
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <line x1="19" y1="12" x2="5" y2="12" />
+                  <polyline points="12 19 5 12 12 5" />
+                </svg>
+              </kbd>
+              <kbd class="keycap keycap--space" aria-hidden="true">
+                <svg
+                  width="18"
+                  height="12"
+                  viewBox="0 0 24 14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 6v3.5A1.5 1.5 0 0 0 4.5 11h15a1.5 1.5 0 0 0 1.5-1.5V6" />
+                </svg>
+              </kbd>
+              <kbd class="keycap" aria-hidden="true">
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </kbd>
+            </template>
             <span>{{ t('stage.maskedHintSuffix') }}</span>
           </p>
         </div>
@@ -278,12 +480,32 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             type="button"
             class="grade-button grade-button--forgot"
             :tabindex="isReveal ? 0 : -1"
-            :aria-label="t('stage.forgotAria')"
+            :aria-label="isTouchDevice ? t('stage.forgotAriaTouch') : t('stage.forgotAria')"
             data-testid="grade-forgot-button"
             @mousedown.prevent
             @click="zenStore.gradeCurrentCard('forgot')"
           >
-            <kbd class="keycap keycap--grade" aria-hidden="true">
+            <span
+              v-if="isTouchDevice"
+              class="gesture-badge gesture-badge--grade"
+              aria-hidden="true"
+            >
+              <svg
+                width="13"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="20" cy="12" r="1.5" fill="currentColor" stroke="none" />
+                <line x1="16" y1="12" x2="4" y2="12" />
+                <polyline points="10 18 4 12 10 6" />
+              </svg>
+            </span>
+            <kbd v-else class="keycap keycap--grade" aria-hidden="true">
               <svg
                 width="12"
                 height="12"
@@ -306,13 +528,31 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             type="button"
             class="grade-button grade-button--remembered"
             :tabindex="isReveal ? 0 : -1"
-            :aria-label="t('stage.rememberedAria')"
+            :aria-label="isTouchDevice ? t('stage.rememberedAriaTouch') : t('stage.rememberedAria')"
             data-testid="grade-remembered-button"
             @mousedown.prevent
             @click="zenStore.gradeCurrentCard('remembered')"
           >
             <span>{{ t('stage.remembered') }}</span>
-            <span class="keycap-group" aria-hidden="true">
+            <span v-if="isTouchDevice" class="keycap-group" aria-hidden="true">
+              <span class="gesture-badge gesture-badge--grade">
+                <svg
+                  width="13"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="4" cy="12" r="1.5" fill="currentColor" stroke="none" />
+                  <line x1="8" y1="12" x2="20" y2="12" />
+                  <polyline points="14 6 20 12 14 18" />
+                </svg>
+              </span>
+            </span>
+            <span v-else class="keycap-group" aria-hidden="true">
               <kbd class="keycap keycap--grade">
                 <svg
                   width="12"
@@ -420,6 +660,10 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
 
 .zen-card--interactive {
   cursor: pointer;
+}
+
+.zen-card--touch {
+  touch-action: none;
 }
 
 .zen-card--interactive:hover {
@@ -580,14 +824,6 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
   padding: 0 0.3rem;
 }
 
-.keycap--any {
-  padding: 0 0.45rem;
-  font-family: var(--font-sans);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
 .keycap--micro {
   min-width: 1.05rem;
   height: 1.05rem;
@@ -597,8 +833,43 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
   opacity: 0.65;
 }
 
-.speaker-button:hover .keycap--micro {
+.speaker-button:hover .keycap--micro,
+.speaker-button:hover .gesture-badge--micro {
   opacity: 1;
+}
+
+.gesture-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 1.5rem;
+  height: 1.375rem;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-bg);
+  color: currentColor;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.gesture-badge--tap {
+  padding: 0 0.45rem;
+}
+
+.gesture-badge--micro {
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  opacity: 0.65;
+}
+
+.gesture-badge--grade {
+  background-color: transparent;
+  border-color: currentColor;
+  opacity: 0.72;
 }
 
 .keycap--grade {

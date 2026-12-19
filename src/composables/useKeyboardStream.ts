@@ -13,27 +13,6 @@ function isEditableElement(target: EventTarget | null): boolean {
   return target.isContentEditable;
 }
 
-const IGNORED_REVEAL_KEYS = new Set([
-  'Shift',
-  'Control',
-  'Alt',
-  'Meta',
-  'Tab',
-  'Escape',
-  'CapsLock',
-  'NumLock',
-  'ScrollLock',
-  'ContextMenu',
-  'OS',
-  'Dead',
-  'Process',
-  'Unidentified',
-]);
-
-function isIgnoredRevealKey(key: string): boolean {
-  return IGNORED_REVEAL_KEYS.has(key) || /^F\d{1,2}$/.test(key);
-}
-
 function blurActiveControl(): void {
   if (typeof document === 'undefined') {
     return;
@@ -90,11 +69,9 @@ export function useKeyboardStream(): void {
       }
     }
 
-    if (state === 'MASKED') {
-      if (!isIgnoredRevealKey(event.key)) {
-        event.preventDefault();
-        zenStore.enterReveal();
-      }
+    if (state === 'MASKED' && (isSpace || isArrowRight || isArrowLeft)) {
+      event.preventDefault();
+      zenStore.enterReveal();
       return;
     }
 
