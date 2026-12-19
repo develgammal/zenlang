@@ -15,10 +15,15 @@ const zenStore = useZenStore();
 const DURATION_OPTIONS: readonly EncodeDurationSeconds[] = [10, 15, 30, 45, 60];
 const SPEECH_RATE_OPTIONS: readonly SpeechRateOption[] = [0.5, 0.7, 1.0];
 
-const customWordsInput = ref<string>('');
-const customWordsFeedback = ref<string>('');
+const customEsInput = ref<string>('');
+const customEnInput = ref<string>('');
+const customEsInputRef = ref<HTMLInputElement | null>(null);
 const backupFeedback = ref<string>('');
 const fileInputRef = ref<HTMLInputElement | null>(null);
+
+const canAddCustomWord = computed<boolean>(
+  () => customEsInput.value.trim().length > 0 && customEnInput.value.trim().length > 0,
+);
 
 const folderStatusText = computed<string>(() => {
   switch (storageStore.status) {
@@ -55,13 +60,42 @@ function handleThemeSelect(theme: ThemeMode): void {
   zenStore.updateTheme(theme);
 }
 
-function handleAddCustomWords(): void {
-  const result = zenStore.addCustomWords(customWordsInput.value);
-  if (result.added > 0) {
-    customWordsInput.value = '';
-    customWordsFeedback.value = t('settings.customWords.addedMessage', { count: result.added });
+function handleAddCustomWord(): void {
+  if (!canAddCustomWord.value) {
+    return;
+  }
+  const added = zenStore.addCustomWord(customEsInput.value, customEnInput.value);
+  if (added) {
+    customEsInput.value = '';
+    customEnInput.value = '';
+    customEsInputRef.value?.focus();
+  }
+}
+
+function handleCustomWordCellCommit(
+  wordId: string,
+  field: 'es' | 'en',
+  fallbackValue: string,
+  event: Event,
+): void {
+  const input = event.target as HTMLInputElement;
+  const trimmed = input.value.trim();
+  if (!trimmed) {
+    input.value = fallbackValue;
+    return;
+  }
+  const updated = zenStore.updateCustomWord(wordId, { [field]: trimmed });
+  if (!updated) {
+    input.value = fallbackValue;
   } else {
-    customWordsFeedback.value = t('settings.customWords.invalidMessage');
+    input.value = trimmed;
+  }
+}
+
+function handleCellKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    (event.target as HTMLInputElement).blur();
   }
 }
 
@@ -299,38 +333,128 @@ async function handleImportFile(event: Event): Promise<void> {
             </div>
           </section>
 
-          <!-- 5. Add Custom Words + JSON Export/Import -->
+          <!-- 5. Custom Words (Español + English inputs + live-editable scrollable table) -->
           <section class="setting-group">
-            <label class="setting-label" for="custom-words-textarea">
-              {{ t('settings.customWords.label') }}
-            </label>
-            <p class="setting-note">{{ t('settings.customWords.hint') }}</p>
-            <textarea
-              id="custom-words-textarea"
-              v-model="customWordsInput"
-              rows="3"
-              class="zen-textarea"
-              :placeholder="t('settings.customWords.placeholder')"
-              data-testid="custom-words-textarea"
-            ></textarea>
-            <div class="action-row">
+            <span class="setting-label">{{ t('settings.customWords.label') }}</span>
+
+            <form class="custom-word-form" @submit.prevent="handleAddCustomWord">
+              <div class="custom-field">
+                <label class="custom-field-label" for="custom-word-es">
+                  {{ t('settings.customWords.spanishLabel') }}
+                </label>
+                <input
+                  id="custom-word-es"
+                  ref="customEsInputRef"
+                  v-model="customEsInput"
+                  type="text"
+                  lang="es"
+                  class="zen-input"
+                  :placeholder="t('settings.customWords.spanishPlaceholder')"
+                  data-testid="custom-word-es"
+                />
+              </div>
+
+              <div class="custom-field">
+                <label class="custom-field-label" for="custom-word-en">
+                  {{ t('settings.customWords.englishLabel') }}
+                </label>
+                <input
+                  id="custom-word-en"
+                  v-model="customEnInput"
+                  type="text"
+                  lang="en"
+                  class="zen-input"
+                  :placeholder="t('settings.customWords.englishPlaceholder')"
+                  data-testid="custom-word-en"
+                />
+              </div>
+
               <button
-                id="add-custom-words-button"
-                type="button"
-                class="zen-button zen-button--accent"
-                data-testid="add-custom-words-button"
-                @click="handleAddCustomWords"
+                id="add-custom-word-button"
+                type="submit"
+                class="zen-button zen-button--accent custom-add-button"
+                :disabled="!canAddCustomWord"
+                data-testid="add-custom-word-button"
               >
                 {{ t('settings.customWords.addButton') }}
               </button>
-              <span
-                v-if="customWordsFeedback"
-                class="inline-feedback"
-                role="status"
-                data-testid="custom-words-feedback"
+            </form>
+
+            <div class="custom-table-shell" data-testid="custom-words-table-shell">
+              <table
+                v-if="zenStore.customWords.length > 0"
+                class="custom-table"
+                data-testid="custom-words-table"
               >
-                {{ customWordsFeedback }}
-              </span>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ t('settings.customWords.spanishLabel') }}</th>
+                    <th scope="col">{{ t('settings.customWords.englishLabel') }}</th>
+                    <th scope="col" class="custom-table-action-col">
+                      <span class="sr-only">{{ t('settings.customWords.actionsColumn') }}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="word in zenStore.customWords"
+                    :key="word.id"
+                    :data-testid="`custom-word-row-${word.id}`"
+                  >
+                    <td>
+                      <input
+                        type="text"
+                        lang="es"
+                        class="table-cell-input"
+                        :value="word.es"
+                        :aria-label="t('settings.customWords.editSpanishAria', { word: word.es })"
+                        data-testid="custom-table-es-input"
+                        @blur="handleCustomWordCellCommit(word.id, 'es', word.es, $event)"
+                        @keydown="handleCellKeydown"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        lang="en"
+                        class="table-cell-input"
+                        :value="word.en"
+                        :aria-label="t('settings.customWords.editEnglishAria', { word: word.es })"
+                        data-testid="custom-table-en-input"
+                        @blur="handleCustomWordCellCommit(word.id, 'en', word.en, $event)"
+                        @keydown="handleCellKeydown"
+                      />
+                    </td>
+                    <td class="custom-table-action-col">
+                      <button
+                        type="button"
+                        class="row-delete-button"
+                        :aria-label="t('settings.customWords.removeWordAria', { word: word.es })"
+                        data-testid="remove-custom-word-button"
+                        @click="zenStore.removeCustomWord(word.id)"
+                      >
+                        <svg
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <line x1="18" y1="6" x2="6" y2="18" />
+                          <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <p v-else class="custom-table-empty" data-testid="custom-words-empty">
+                {{ t('settings.customWords.emptyList') }}
+              </p>
             </div>
           </section>
 
@@ -500,7 +624,7 @@ async function handleImportFile(event: Event): Promise<void> {
 }
 
 .zen-select,
-.zen-textarea {
+.zen-input {
   width: 100%;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-hairline);
@@ -510,15 +634,127 @@ async function handleImportFile(event: Event): Promise<void> {
   font-size: var(--text-sm);
 }
 
-.zen-textarea {
-  resize: vertical;
-  min-height: 4.5rem;
-  line-height: var(--leading-snug);
+.zen-input {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.6rem;
 }
 
-.zen-textarea::placeholder {
+.zen-input::placeholder {
   color: var(--color-text-secondary);
-  opacity: 0.7;
+  opacity: 0.65;
+}
+
+.custom-word-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.custom-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.custom-field-label {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.custom-add-button {
+  white-space: nowrap;
+}
+
+.custom-table-shell {
+  max-height: 12rem;
+  overflow-y: auto;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.custom-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--text-sm);
+}
+
+.custom-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-align: left;
+  padding: 0.45rem 0.55rem;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.custom-table tbody tr {
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.custom-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.custom-table tbody td {
+  padding: 0.15rem 0.2rem;
+  vertical-align: middle;
+}
+
+.custom-table-action-col {
+  width: 2rem;
+  text-align: center;
+}
+
+.table-cell-input {
+  width: 100%;
+  padding: 0.32rem 0.38rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+
+.table-cell-input:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.table-cell-input:focus {
+  outline: none;
+  border-color: var(--color-focus-ring);
+  background-color: var(--color-bg);
+}
+
+.row-delete-button {
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+.row-delete-button:hover {
+  color: var(--color-cue);
+  background-color: var(--color-cue-subtle);
+}
+
+.custom-table-empty {
+  margin: 0;
+  padding: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  text-align: center;
 }
 
 .action-row {

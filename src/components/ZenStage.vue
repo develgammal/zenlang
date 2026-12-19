@@ -181,12 +181,67 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             </div>
           </div>
 
-          <p class="stage-hint" :class="{ 'is-faded-out': !isEncode }" :aria-hidden="!isEncode">
-            {{ t('stage.encodeHint') }}
+          <p
+            class="stage-hint"
+            :class="{ 'is-faded-out': !isEncode }"
+            :aria-hidden="!isEncode"
+            :aria-label="t('stage.encodeHintAria')"
+            data-testid="encode-hint"
+          >
+            <kbd class="keycap keycap--space" aria-hidden="true">
+              <svg
+                width="18"
+                height="12"
+                viewBox="0 0 24 14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M3 6v3.5A1.5 1.5 0 0 0 4.5 11h15a1.5 1.5 0 0 0 1.5-1.5V6" />
+              </svg>
+            </kbd>
+            <kbd class="keycap" aria-hidden="true">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </kbd>
+            <span>{{ t('stage.encodeHintSuffix') }}</span>
           </p>
 
-          <p class="stage-hint" :class="{ 'is-faded-out': !isMasked }" :aria-hidden="!isMasked">
-            {{ t('stage.maskedHint') }}
+          <p
+            class="stage-hint"
+            :class="{ 'is-faded-out': !isMasked }"
+            :aria-hidden="!isMasked"
+            :aria-label="t('stage.maskedHintAria')"
+            data-testid="masked-hint"
+          >
+            <kbd class="keycap keycap--space" aria-hidden="true">
+              <svg
+                width="18"
+                height="12"
+                viewBox="0 0 24 14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M3 6v3.5A1.5 1.5 0 0 0 4.5 11h15a1.5 1.5 0 0 0 1.5-1.5V6" />
+              </svg>
+            </kbd>
+            <span>{{ t('stage.maskedHintSuffix') }}</span>
           </p>
         </div>
 
@@ -206,7 +261,21 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             data-testid="grade-forgot-button"
             @click="zenStore.gradeCurrentCard('forgot')"
           >
-            <span class="grade-arrow" aria-hidden="true">&larr;</span>
+            <kbd class="keycap keycap--grade" aria-hidden="true">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <line x1="19" y1="12" x2="5" y2="12" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+            </kbd>
             <span>{{ t('stage.forgot') }}</span>
           </button>
 
@@ -220,7 +289,37 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             @click="zenStore.gradeCurrentCard('remembered')"
           >
             <span>{{ t('stage.remembered') }}</span>
-            <span class="grade-arrow" aria-hidden="true">&rarr;</span>
+            <span class="keycap-group" aria-hidden="true">
+              <kbd class="keycap keycap--grade">
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </kbd>
+              <kbd class="keycap keycap--grade keycap--space">
+                <svg
+                  width="16"
+                  height="11"
+                  viewBox="0 0 24 14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 6v3.5A1.5 1.5 0 0 0 4.5 11h15a1.5 1.5 0 0 0 1.5-1.5V6" />
+                </svg>
+              </kbd>
+            </span>
           </button>
         </div>
       </section>
@@ -422,11 +521,48 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
   left: 0;
   right: 0;
   margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-label);
   color: var(--color-text-secondary);
-  opacity: 0.72;
+  opacity: 0.78;
   transition: opacity var(--transition-fade);
+}
+
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding: 0 0.25rem;
+  border-radius: 4px;
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-bg);
+  box-shadow: 0 1px 0 var(--color-hairline);
+  color: currentColor;
+  line-height: 1;
+}
+
+.keycap--space {
+  min-width: 2.125rem;
+  padding: 0 0.3rem;
+}
+
+.keycap--grade {
+  background-color: transparent;
+  border-color: currentColor;
+  box-shadow: none;
+  opacity: 0.72;
+}
+
+.keycap-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 .is-faded-out {
@@ -453,10 +589,11 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
 
 .grade-button {
   flex: 1;
-  max-width: 11.5rem;
+  max-width: 13rem;
   min-height: 2.875rem;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
+  border: 1px solid var(--color-hairline);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -481,11 +618,6 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
 
 .grade-button--remembered:hover {
   background-color: var(--color-accent-subtle);
-}
-
-.grade-arrow {
-  font-size: 1rem;
-  line-height: 1;
 }
 
 .empty-message {

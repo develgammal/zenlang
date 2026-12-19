@@ -271,6 +271,90 @@ export const useZenStore = defineStore('zen', () => {
     persistNow();
   }
 
+  function addCustomWord(es: string, en: string): boolean {
+    const cleanEs = es.trim();
+    const cleanEn = en.trim();
+    if (!cleanEs || !cleanEn) {
+      return false;
+    }
+
+    const timestamp = Date.now();
+    const lowestExistingRank = customWords.value.reduce((min, item) => Math.min(min, item.rank), 0);
+
+    const created: VocabEntryDTO = {
+      id: `custom-${timestamp}-${customWords.value.length + 1}`,
+      rank: lowestExistingRank - 1,
+      es: cleanEs,
+      en: cleanEn,
+      exampleEs: '',
+      exampleEn: '',
+      isCustom: true,
+    };
+
+    customWords.value = [created, ...customWords.value];
+    persistNow();
+    return true;
+  }
+
+  function updateCustomWord(id: string, updates: { es?: string; en?: string }): boolean {
+    const idx = customWords.value.findIndex((item) => item.id === id);
+    if (idx === -1) {
+      return false;
+    }
+
+    const existing = customWords.value[idx];
+    if (!existing) {
+      return false;
+    }
+
+    const nextEs = updates.es !== undefined ? updates.es.trim() : existing.es;
+    const nextEn = updates.en !== undefined ? updates.en.trim() : existing.en;
+    if (!nextEs || !nextEn) {
+      return false;
+    }
+
+    if (nextEs === existing.es && nextEn === existing.en) {
+      return true;
+    }
+
+    const updatedEntry: VocabEntryDTO = {
+      ...existing,
+      es: nextEs,
+      en: nextEn,
+    };
+
+    const nextList = [...customWords.value];
+    nextList[idx] = updatedEntry;
+    customWords.value = nextList;
+
+    if (currentCard.value?.id === id) {
+      currentCard.value = updatedEntry;
+    }
+
+    persistNow();
+    return true;
+  }
+
+  function removeCustomWord(id: string): boolean {
+    const exists = customWords.value.some((item) => item.id === id);
+    if (!exists) {
+      return false;
+    }
+
+    customWords.value = customWords.value.filter((item) => item.id !== id);
+    if (cards.value[id]) {
+      const nextCards = { ...cards.value };
+      delete nextCards[id];
+      cards.value = nextCards;
+    }
+    persistNow();
+
+    if (currentCard.value?.id === id && streamState.value !== 'IDLE') {
+      loadNextEncodeCard(Date.now());
+    }
+    return true;
+  }
+
   function addCustomWords(rawText: string): { added: number; skipped: number } {
     const parsed = parseCustomWordsInput(rawText);
     if (parsed.entries.length === 0) {
@@ -366,6 +450,9 @@ export const useZenStore = defineStore('zen', () => {
     toggleVocalMode,
     updateVoiceURI,
     updateSpeechRate,
+    addCustomWord,
+    updateCustomWord,
+    removeCustomWord,
     addCustomWords,
     chooseLocalFolder,
     reconnectLocalFolder,

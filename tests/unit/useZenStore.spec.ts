@@ -125,6 +125,24 @@ describe('useZenStore', () => {
     expect(previewUtterance?.text).toBe('Hola. Esta es la voz System default Spanish.');
   });
 
+  it('adds, live-edits, and removes custom words safely', () => {
+    const zen = useZenStore();
+    expect(zen.addCustomWord('   ', 'stillness')).toBe(false);
+    expect(zen.addCustomWord('el sosiego', 'stillness')).toBe(true);
+    expect(zen.customWords).toHaveLength(1);
+
+    const addedId = zen.customWords[0]?.id ?? '';
+    expect(zen.updateCustomWord(addedId, { en: 'calmness' })).toBe(true);
+    expect(zen.customWords[0]?.en).toBe('calmness');
+
+    // Blank edits are rejected without corrupting existing text
+    expect(zen.updateCustomWord(addedId, { es: '   ' })).toBe(false);
+    expect(zen.customWords[0]?.es).toBe('el sosiego');
+
+    expect(zen.removeCustomWord(addedId)).toBe(true);
+    expect(zen.customWords).toHaveLength(0);
+  });
+
   it('adds custom words and supports JSON backup export/import round-trip', () => {
     const zen = useZenStore();
     const res = zen.addCustomWords(

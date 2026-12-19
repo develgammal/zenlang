@@ -14,8 +14,10 @@
     "playLabel": "Start",
     "speakWord": "Pronounce {word}",
     "speakSentence": "Read example sentence aloud",
-    "encodeHint": "Space if you know it",
-    "maskedHint": "Space or tap to reveal",
+    "encodeHintSuffix": "if you know it",
+    "encodeHintAria": "Press Space or Right Arrow if you know this word",
+    "maskedHintSuffix": "or tap to reveal",
+    "maskedHintAria": "Press Space or tap to reveal",
     "revealCard": "Reveal Spanish word",
     "forgot": "Forgot",
     "remembered": "Remembered",
@@ -58,12 +60,17 @@
       "error": "Could not access local folder"
     },
     "customWords": {
-      "label": "Add custom words",
-      "hint": "One per line: es | en | exampleEs | exampleEn",
-      "placeholder": "el sosiego | stillness; calm | Busco un momento de sosiego. | I seek a moment of stillness.",
-      "addButton": "Add words",
-      "addedMessage": "Added {count} word(s).",
-      "invalidMessage": "Enter at least es | en on a line."
+      "label": "Custom words",
+      "spanishLabel": "Español",
+      "englishLabel": "English",
+      "spanishPlaceholder": "el sosiego",
+      "englishPlaceholder": "stillness",
+      "addButton": "Add",
+      "emptyList": "No custom words yet. Added words appear first.",
+      "editSpanishAria": "Edit Spanish word for {word}",
+      "editEnglishAria": "Edit English translation for {word}",
+      "removeWordAria": "Remove custom word {word}",
+      "actionsColumn": "Actions"
     },
     "backup": {
       "label": "Backup",

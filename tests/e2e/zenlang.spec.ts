@@ -95,14 +95,21 @@ test.describe('ZenLang critical user journeys', () => {
     await page.getByTestId('speech-rate-0.7').click();
     await expect(page.getByTestId('speech-rate-0.7')).toHaveAttribute('aria-checked', 'true');
 
-    // Add a custom word via bulk paste input
-    await page
-      .getByTestId('custom-words-textarea')
-      .fill(
-        'el sosiego | stillness | Busco un momento de sosiego. | I seek a moment of stillness.',
-      );
-    await page.getByTestId('add-custom-words-button').click();
-    await expect(page.getByTestId('custom-words-feedback')).toContainText('1');
+    // Add a custom word via separate Español & English inputs
+    const addButton = page.getByTestId('add-custom-word-button');
+    await expect(addButton).toBeDisabled();
+    await page.getByTestId('custom-word-es').fill('el sosiego');
+    await expect(addButton).toBeDisabled();
+    await page.getByTestId('custom-word-en').fill('stillness');
+    await expect(addButton).toBeEnabled();
+    await addButton.click();
+
+    // Confirm row appears in the scrollable live-editable table and live edit works
+    const enCell = page.getByTestId('custom-table-en-input').first();
+    await expect(enCell).toHaveValue('stillness');
+    await enCell.fill('calmness');
+    await enCell.press('Enter');
+    await expect(enCell).toHaveValue('calmness');
 
     // Close drawer via Escape
     await page.keyboard.press('Escape');
@@ -113,15 +120,15 @@ test.describe('ZenLang critical user journeys', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.getByTestId('vocal-mode-toggle')).toHaveAttribute('aria-pressed', 'false');
 
-    // Start stream with Space and confirm the custom word surfaces immediately
+    // Start stream with Space and confirm the custom word surfaces immediately with edited translation
     await page.keyboard.press('Space');
     await expect(page.getByTestId('zen-card-shell')).toHaveAttribute('data-stream-state', 'ENCODE');
     await expect(page.getByTestId('spanish-word')).toHaveText('el sosiego');
-    await expect(page.getByTestId('english-cue')).toHaveText('stillness');
+    await expect(page.getByTestId('english-cue')).toHaveText('calmness');
 
-    // Pressing Space during ENCODE (after debounce) marks remembered and advances to next word
+    // Pressing ArrowRight during ENCODE (after debounce) marks remembered and advances to next word
     await page.waitForTimeout(400);
-    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowRight');
     await expect(page.getByTestId('zen-card-shell')).toHaveAttribute('data-stream-state', 'ENCODE');
     await expect(page.getByTestId('spanish-word')).not.toHaveText('el sosiego');
 
