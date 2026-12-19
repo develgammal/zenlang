@@ -53,6 +53,7 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
           class="play-button"
           data-testid="start-stream-button"
           :aria-label="t('stage.startStream')"
+          @mousedown.prevent
           @click="zenStore.startStream()"
         >
           <svg
@@ -108,11 +109,13 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
                 data-testid="speak-word-button"
                 :tabindex="showSpanishContent ? 0 : -1"
                 :aria-label="t('stage.speakWord', { word: zenStore.currentCard.es })"
+                :title="t('stage.speakWord', { word: zenStore.currentCard.es })"
+                @mousedown.prevent
                 @click="handleSpeakClick"
               >
                 <svg
-                  width="18"
-                  height="18"
+                  width="17"
+                  height="17"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -124,6 +127,21 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                   <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                 </svg>
+                <kbd class="keycap keycap--micro" aria-hidden="true">
+                  <svg
+                    width="10"
+                    height="10"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <line x1="12" y1="19" x2="12" y2="5" />
+                    <polyline points="5 12 12 5 19 12" />
+                  </svg>
+                </kbd>
               </button>
             </div>
 
@@ -157,11 +175,12 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
                   :tabindex="showSpanishContent ? 0 : -1"
                   :aria-label="t('stage.speakSentence')"
                   :title="t('stage.speakSentence')"
+                  @mousedown.prevent
                   @click="handleSpeakSentenceClick"
                 >
                   <svg
-                    width="15"
-                    height="15"
+                    width="14"
+                    height="14"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -173,6 +192,21 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                     <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                   </svg>
+                  <kbd class="keycap keycap--micro" aria-hidden="true">
+                    <svg
+                      width="10"
+                      height="10"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <line x1="12" y1="5" x2="12" y2="19" />
+                      <polyline points="19 12 12 19 5 12" />
+                    </svg>
+                  </kbd>
                 </button>
               </div>
               <p v-if="zenStore.currentCard.exampleEn" class="example-en" data-testid="example-en">
@@ -227,20 +261,7 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             :aria-label="t('stage.maskedHintAria')"
             data-testid="masked-hint"
           >
-            <kbd class="keycap keycap--space" aria-hidden="true">
-              <svg
-                width="18"
-                height="12"
-                viewBox="0 0 24 14"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M3 6v3.5A1.5 1.5 0 0 0 4.5 11h15a1.5 1.5 0 0 0 1.5-1.5V6" />
-              </svg>
-            </kbd>
+            <kbd class="keycap keycap--any" aria-hidden="true">{{ t('stage.maskedHintKey') }}</kbd>
             <span>{{ t('stage.maskedHintSuffix') }}</span>
           </p>
         </div>
@@ -259,6 +280,7 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             :tabindex="isReveal ? 0 : -1"
             :aria-label="t('stage.forgotAria')"
             data-testid="grade-forgot-button"
+            @mousedown.prevent
             @click="zenStore.gradeCurrentCard('forgot')"
           >
             <kbd class="keycap keycap--grade" aria-hidden="true">
@@ -286,6 +308,7 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             :tabindex="isReveal ? 0 : -1"
             :aria-label="t('stage.rememberedAria')"
             data-testid="grade-remembered-button"
+            @mousedown.prevent
             @click="zenStore.gradeCurrentCard('remembered')"
           >
             <span>{{ t('stage.remembered') }}</span>
@@ -434,14 +457,18 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
 }
 
 .speaker-button {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  height: 30px;
+  padding: 0 0.45rem;
+  border-radius: var(--radius-pill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.28rem;
   color: var(--color-text-secondary);
-  transition: opacity var(--transition-fade);
+  transition:
+    opacity var(--transition-fade),
+    color var(--transition-fade),
+    background-color var(--transition-fade);
 }
 
 .speaker-button:hover {
@@ -450,8 +477,9 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
 }
 
 .speaker-button--sm {
-  width: 28px;
-  height: 28px;
+  height: 26px;
+  padding: 0 0.38rem;
+  gap: 0.22rem;
   flex-shrink: 0;
 }
 
@@ -550,6 +578,27 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
 .keycap--space {
   min-width: 2.125rem;
   padding: 0 0.3rem;
+}
+
+.keycap--any {
+  padding: 0 0.45rem;
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.keycap--micro {
+  min-width: 1.05rem;
+  height: 1.05rem;
+  padding: 0;
+  border-radius: 3px;
+  box-shadow: none;
+  opacity: 0.65;
+}
+
+.speaker-button:hover .keycap--micro {
+  opacity: 1;
 }
 
 .keycap--grade {

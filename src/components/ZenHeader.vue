@@ -27,6 +27,7 @@ const showReconnectPill = computed<boolean>(() => storageStore.status === 'needs
         data-zen-control="utility"
         data-testid="home-button"
         :title="t('header.goHome')"
+        @mousedown.prevent
         @click="zenStore.returnHome()"
       >
         {{ t('app.name') }}
@@ -58,6 +59,7 @@ const showReconnectPill = computed<boolean>(() => storageStore.status === 'needs
         :aria-label="vocalAriaLabel"
         :aria-pressed="settingsStore.settings.vocalMode"
         :title="vocalAriaLabel"
+        @mousedown.prevent
         @click="zenStore.toggleVocalMode()"
       >
         <svg
