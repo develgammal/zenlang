@@ -13,7 +13,7 @@ import type {
 } from '@/types';
 
 const VALID_DURATIONS: readonly EncodeDurationSeconds[] = [10, 15, 30, 45, 60];
-const VALID_SPEECH_RATES: readonly SpeechRateOption[] = [0.85, 1.0];
+const VALID_SPEECH_RATES: readonly SpeechRateOption[] = [0.5, 0.7, 1.0];
 
 export function createDefaultSettings(): UserSettingsDTO {
   return {
@@ -85,8 +85,9 @@ function parseSettings(raw: unknown): UserSettingsDTO {
   const vocalMode = typeof raw.vocalMode === 'boolean' ? raw.vocalMode : defaults.vocalMode;
   const voiceURI =
     typeof raw.voiceURI === 'string' && raw.voiceURI.length > 0 ? raw.voiceURI : null;
-  const speechRate = VALID_SPEECH_RATES.includes(raw.speechRate as SpeechRateOption)
-    ? (raw.speechRate as SpeechRateOption)
+  const rawRate = raw.speechRate === 0.85 ? 0.7 : raw.speechRate;
+  const speechRate = VALID_SPEECH_RATES.includes(rawRate as SpeechRateOption)
+    ? (rawRate as SpeechRateOption)
     : defaults.speechRate;
 
   return {

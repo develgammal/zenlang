@@ -25,6 +25,7 @@ test.describe('ZenLang critical user journeys', () => {
     await expect(page.getByTestId('english-cue')).toBeVisible();
     await expect(page.getByTestId('encode-timer-line')).toBeVisible();
     await expect(page.getByTestId('speak-word-button')).toBeVisible();
+    await expect(page.getByTestId('speak-sentence-button')).toBeVisible();
 
     // 2. Advance 30s encode timer -> automatically transitions to MASKED (never auto-advances)
     await page.clock.runFor(30_200);
@@ -82,13 +83,17 @@ test.describe('ZenLang critical user journeys', () => {
     await page.getByTestId('settings-toggle').click();
     await expect(page.getByTestId('settings-drawer')).toBeVisible();
 
-    // Switch to Sumi Dark theme
+    // Switch to Aizome Dark theme
     await page.getByTestId('theme-dark').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-    // Switch encode duration to 10s
+    // Switch duration before next word to 10s
     await page.getByTestId('duration-10').click();
     await expect(page.getByTestId('duration-10')).toHaveAttribute('aria-checked', 'true');
+
+    // Switch speech speed to 0.7x
+    await page.getByTestId('speech-rate-0.7').click();
+    await expect(page.getByTestId('speech-rate-0.7')).toHaveAttribute('aria-checked', 'true');
 
     // Add a custom word via bulk paste input
     await page
@@ -113,6 +118,12 @@ test.describe('ZenLang critical user journeys', () => {
     await expect(page.getByTestId('zen-card-shell')).toHaveAttribute('data-stream-state', 'ENCODE');
     await expect(page.getByTestId('spanish-word')).toHaveText('el sosiego');
     await expect(page.getByTestId('english-cue')).toHaveText('stillness');
+
+    // Pressing Space during ENCODE (after debounce) marks remembered and advances to next word
+    await page.waitForTimeout(400);
+    await page.keyboard.press('Space');
+    await expect(page.getByTestId('zen-card-shell')).toHaveAttribute('data-stream-state', 'ENCODE');
+    await expect(page.getByTestId('spanish-word')).not.toHaveText('el sosiego');
 
     expect(errors).toEqual([]);
   });

@@ -1,7 +1,7 @@
 /*
  * ZenLang Design System Tokens
- * Aesthetic: Wabi-sabi / Japanese Joinery (Hinoki Wood & Washi Paper)
- * Themes: "Washi & Hinoki" (light, default) and "Sumi & Charred Cedar" (dark)
+ * Aesthetic: Wabi-sabi / Japanese Joinery (Hinoki Wood, Washi Paper & Aizome Indigo)
+ * Themes: "Washi & Hinoki" (light, default) and "Aizome Night" (dark)
  */
 
 :root,
@@ -33,25 +33,26 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  /* Core Palette — Sumi & Charred Cedar */
-  --color-bg: #1b1a18;
-  --color-surface: #252320;
-  --color-surface-hover: #2e2b27;
-  --color-surface-active: #36322d;
-  --color-text-primary: #e6e0d4;
-  --color-text-secondary: #8c857b;
-  --color-accent: #7b8e6c;
-  --color-accent-subtle: rgba(123, 142, 108, 0.14);
-  --color-cue: #b86e57;
-  --color-cue-subtle: rgba(184, 110, 87, 0.14);
-  --color-timer-track: rgba(230, 224, 212, 0.06);
-  --color-timer-bar: #6b5d4e;
-  --color-hairline: rgba(230, 224, 212, 0.08);
-  --color-backdrop: rgba(10, 9, 8, 0.56);
-  --color-on-accent: #1b1a18;
-  --color-focus-ring: #7b8e6c;
+  /* Core Palette — Aizome Night (Deep Japanese Indigo & Warm Moonlight Washi) */
+  --color-bg: #11161f;
+  --color-surface: #18202c;
+  --color-surface-hover: #1f2a3a;
+  --color-surface-active: #273447;
+  --color-text-primary: #ece7dc;
+  --color-text-secondary: #98a2b3;
+  --color-accent: #82a88d;
+  --color-accent-subtle: rgba(130, 168, 141, 0.16);
+  --color-cue: #d4836a;
+  --color-cue-subtle: rgba(212, 131, 106, 0.16);
+  --color-timer-track: rgba(236, 231, 220, 0.08);
+  --color-timer-bar: #7c90a8;
+  --color-hairline: rgba(236, 231, 220, 0.1);
+  --color-backdrop: rgba(8, 11, 16, 0.68);
+  --color-on-accent: #11161f;
+  --color-focus-ring: #82a88d;
 
-  --washi-grain-opacity: 0.025;
+  /* Keep dark surfaces silky smooth without noise pixelation */
+  --washi-grain-opacity: 0;
 }
 
 :root {

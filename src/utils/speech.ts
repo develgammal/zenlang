@@ -55,6 +55,15 @@ function resolveSpeechVoice(voiceURI: string | null): SpeechSynthesisVoice | nul
   return voices.find((v) => v.lang.toLowerCase().startsWith('es')) ?? null;
 }
 
+let pendingSpeakTimeout: ReturnType<typeof setTimeout> | null = null;
+
+function clearPendingSpeakTimeout(): void {
+  if (pendingSpeakTimeout !== null) {
+    clearTimeout(pendingSpeakTimeout);
+    pendingSpeakTimeout = null;
+  }
+}
+
 export function speakSpanish(
   text: string,
   voiceURI: string | null,
@@ -70,7 +79,17 @@ export function speakSpanish(
   }
 
   try {
-    window.speechSynthesis.cancel();
+    clearPendingSpeakTimeout();
+
+    const synth = window.speechSynthesis;
+    const wasActive = Boolean(synth.speaking || synth.pending);
+    if (wasActive) {
+      synth.cancel();
+    }
+    if (synth.paused) {
+      synth.resume();
+    }
+
     const utterance = new SpeechSynthesisUtterance(trimmed);
     const voice = resolveSpeechVoice(voiceURI);
     if (voice) {
@@ -80,7 +99,21 @@ export function speakSpanish(
       utterance.lang = 'es-ES';
     }
     utterance.rate = rate;
-    window.speechSynthesis.speak(utterance);
+
+    if (wasActive) {
+      // Short breather prevents Chromium/Windows SAPI from dropping an utterance
+      // queued in the exact same tick as cancel().
+      pendingSpeakTimeout = setTimeout(() => {
+        pendingSpeakTimeout = null;
+        try {
+          window.speechSynthesis.speak(utterance);
+        } catch {
+          // Ignore synthesis errors
+        }
+      }, 45);
+    } else {
+      synth.speak(utterance);
+    }
     return true;
   } catch {
     return false;
@@ -88,6 +121,7 @@ export function speakSpanish(
 }
 
 export function cancelSpeech(): void {
+  clearPendingSpeakTimeout();
   if (!isSpeechSupported()) {
     return;
   }

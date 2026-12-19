@@ -12,7 +12,7 @@ import { getSpanishVoices, isSpeechSupported } from '@/utils/speech';
 
 const THEME_COLORS: Record<ThemeMode, string> = {
   light: '#F4EFE6',
-  dark: '#1B1A18',
+  dark: '#11161F',
 };
 
 function applyThemeToDocument(theme: ThemeMode): void {

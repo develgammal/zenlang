@@ -63,4 +63,27 @@ describe('customWords & backup validation', () => {
     expect(validatePersistedData({ version: 2 })).toBeNull();
     expect(validatePersistedData({ version: 1, session: 'bad' })).toBeNull();
   });
+
+  it('validates 0.5, 0.7, 1.0 speech rates and migrates legacy 0.85 to 0.7', () => {
+    const base = {
+      version: 1,
+      updatedAt: 1_700_000_000_000,
+      session: { lastActivityAt: 1_700_000_000_000, reviewStreakInCycle: 0 },
+      cards: {},
+      customWords: [],
+    };
+
+    expect(
+      validatePersistedData({ ...base, settings: { ...createDefaultSettings(), speechRate: 0.5 } })
+        ?.settings.speechRate,
+    ).toBe(0.5);
+    expect(
+      validatePersistedData({ ...base, settings: { ...createDefaultSettings(), speechRate: 0.7 } })
+        ?.settings.speechRate,
+    ).toBe(0.7);
+    expect(
+      validatePersistedData({ ...base, settings: { ...createDefaultSettings(), speechRate: 0.85 } })
+        ?.settings.speechRate,
+    ).toBe(0.7);
+  });
 });

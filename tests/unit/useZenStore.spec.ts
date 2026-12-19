@@ -88,6 +88,43 @@ describe('useZenStore', () => {
     expect(speakSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('marks word as remembered and advances with autoplay when skipping during ENCODE', () => {
+    const zen = useZenStore();
+    const baseNow = 1_700_000_000_000;
+
+    zen.startStream(baseNow);
+    const firstId = zen.currentCard?.id;
+    expect(firstId).toBeDefined();
+    expect(speakSpy).toHaveBeenCalledTimes(1);
+
+    // Immediate accidental double-tap within debounce window must be ignored
+    expect(zen.markKnownDuringEncode(baseNow + 100)).toBe(false);
+    expect(zen.currentCard?.id).toBe(firstId);
+
+    // After debounce window, Space marks remembered and advances to next word in ENCODE with autoplay
+    expect(zen.markKnownDuringEncode(baseNow + REVEAL_INPUT_DEBOUNCE_MS + 10)).toBe(true);
+    expect(zen.streamState).toBe('ENCODE');
+    expect(zen.currentCard?.id).not.toBe(firstId);
+    expect(firstId && zen.cards[firstId]?.stage).toBe(1);
+    expect(speakSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('speaks the full example sentence and voice preview phrases on demand', () => {
+    const zen = useZenStore();
+    zen.startStream(1_700_000_000_000);
+    speakSpy.mockClear();
+
+    zen.speakCurrentSentence();
+    expect(speakSpy).toHaveBeenCalledTimes(1);
+    const sentenceUtterance = speakSpy.mock.calls[0]?.[0] as { text?: string } | undefined;
+    expect(sentenceUtterance?.text).toBe(zen.currentCard?.exampleEs);
+
+    zen.speakPreviewPhrase('Hola. Esta es la voz System default Spanish.');
+    expect(speakSpy).toHaveBeenCalledTimes(2);
+    const previewUtterance = speakSpy.mock.calls[1]?.[0] as { text?: string } | undefined;
+    expect(previewUtterance?.text).toBe('Hola. Esta es la voz System default Spanish.');
+  });
+
   it('adds custom words and supports JSON backup export/import round-trip', () => {
     const zen = useZenStore();
     const res = zen.addCustomWords(

@@ -13,34 +13,37 @@
     "startStream": "Begin vocabulary stream",
     "playLabel": "Start",
     "speakWord": "Pronounce {word}",
+    "speakSentence": "Read example sentence aloud",
+    "encodeHint": "Space if you know it",
     "maskedHint": "Space or tap to reveal",
     "revealCard": "Reveal Spanish word",
     "forgot": "Forgot",
     "remembered": "Remembered",
     "forgotAria": "Mark as forgotten (Left Arrow)",
     "rememberedAria": "Mark as remembered (Right Arrow or Space)",
-    "timerLabel": "Encoding time remaining",
+    "timerLabel": "Time remaining before next word",
     "emptyCatalog": "No vocabulary available."
   },
   "settings": {
     "title": "Settings",
     "close": "Close settings",
     "encodeDuration": {
-      "label": "Encode duration",
+      "label": "Duration before next word",
       "seconds": "{count}s"
     },
     "theme": {
       "label": "Surface",
       "light": "Washi Light",
-      "dark": "Sumi Dark"
+      "dark": "Aizome Dark"
     },
     "speech": {
       "voiceLabel": "Spanish voice",
       "defaultVoice": "System default (Spanish)",
+      "defaultVoiceSpoken": "System default Spanish",
       "noVoices": "No Spanish voices detected",
+      "voicePreview": "Hola. Esta es la voz {name}.",
       "rateLabel": "Speech speed",
-      "rateSlow": "0.85x",
-      "rateNormal": "1.0x"
+      "rateOption": "{rate}x"
     },
     "folderSync": {
       "label": "Local folder sync",

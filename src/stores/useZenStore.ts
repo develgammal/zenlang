@@ -14,6 +14,7 @@ import type {
 } from '@/types';
 import { parseCustomWordsInput, validatePersistedData } from '@/utils/customWords';
 import { cancelSpeech, speakSpanish } from '@/utils/speech';
+import { playZenTone } from '@/utils/zenAudio';
 import {
   applyStaleStateHygiene,
   createInitialSessionState,
@@ -41,6 +42,7 @@ export const useZenStore = defineStore('zen', () => {
   const currentCard = ref<VocabEntryDTO | null>(null);
   const currentCardSource = ref<SelectionSource | null>(null);
   const lastCardId = ref<string | null>(null);
+  const encodeEnteredAt = ref<number | null>(null);
   const revealEnteredAt = ref<number | null>(null);
   const encodeCycleId = ref<number>(0);
 
@@ -105,6 +107,21 @@ export const useZenStore = defineStore('zen', () => {
     );
   }
 
+  function speakCurrentSentence(): void {
+    if (!currentCard.value?.exampleEs) {
+      return;
+    }
+    speakSpanish(
+      currentCard.value.exampleEs,
+      settingsStore.settings.voiceURI,
+      settingsStore.settings.speechRate,
+    );
+  }
+
+  function speakPreviewPhrase(phrase: string): void {
+    speakSpanish(phrase, settingsStore.settings.voiceURI, settingsStore.settings.speechRate);
+  }
+
   function loadNextEncodeCard(now: number = Date.now()): void {
     const selection = selectNextCard(
       catalog.value,
@@ -117,12 +134,14 @@ export const useZenStore = defineStore('zen', () => {
     if (!selection) {
       currentCard.value = null;
       currentCardSource.value = null;
+      encodeEnteredAt.value = null;
       streamState.value = 'IDLE';
       return;
     }
 
     currentCard.value = selection.entry;
     currentCardSource.value = selection.source;
+    encodeEnteredAt.value = now;
     revealEnteredAt.value = null;
     encodeCycleId.value += 1;
     streamState.value = 'ENCODE';
@@ -137,6 +156,9 @@ export const useZenStore = defineStore('zen', () => {
       return;
     }
     runWakeHygiene(now);
+    if (settingsStore.settings.vocalMode) {
+      playZenTone('start');
+    }
     loadNextEncodeCard(now);
   }
 
@@ -156,8 +178,16 @@ export const useZenStore = defineStore('zen', () => {
     revealEnteredAt.value = now;
 
     if (settingsStore.settings.vocalMode) {
+      playZenTone('reveal');
       speakCurrentWord();
     }
+  }
+
+  function isEncodeInputReady(now: number = Date.now()): boolean {
+    if (streamState.value !== 'ENCODE' || encodeEnteredAt.value === null) {
+      return false;
+    }
+    return now - encodeEnteredAt.value >= REVEAL_INPUT_DEBOUNCE_MS;
   }
 
   function isRevealInputReady(now: number = Date.now()): boolean {
@@ -167,9 +197,9 @@ export const useZenStore = defineStore('zen', () => {
     return now - revealEnteredAt.value >= REVEAL_INPUT_DEBOUNCE_MS;
   }
 
-  function gradeCurrentCard(grade: ReviewGrade, now: number = Date.now()): boolean {
-    if (!currentCard.value || !isRevealInputReady(now)) {
-      return false;
+  function commitGradeAndAdvance(grade: ReviewGrade, now: number): void {
+    if (!currentCard.value) {
+      return;
     }
 
     const gradedEntry = currentCard.value;
@@ -185,7 +215,29 @@ export const useZenStore = defineStore('zen', () => {
 
     lastCardId.value = gradedEntry.id;
     persistNow();
+
+    if (settingsStore.settings.vocalMode) {
+      playZenTone(grade === 'remembered' ? 'next' : 'forgot');
+    }
+
     loadNextEncodeCard(now);
+  }
+
+  function markKnownDuringEncode(now: number = Date.now()): boolean {
+    if (!currentCard.value || !isEncodeInputReady(now)) {
+      return false;
+    }
+
+    commitGradeAndAdvance('remembered', now);
+    return true;
+  }
+
+  function gradeCurrentCard(grade: ReviewGrade, now: number = Date.now()): boolean {
+    if (!currentCard.value || !isRevealInputReady(now)) {
+      return false;
+    }
+
+    commitGradeAndAdvance(grade, now);
     return true;
   }
 
@@ -201,7 +253,9 @@ export const useZenStore = defineStore('zen', () => {
 
   function toggleVocalMode(): void {
     settingsStore.toggleVocalMode();
-    if (!settingsStore.settings.vocalMode) {
+    if (settingsStore.settings.vocalMode) {
+      playZenTone('reveal');
+    } else {
       cancelSpeech();
     }
     persistNow();
@@ -291,16 +345,21 @@ export const useZenStore = defineStore('zen', () => {
     currentCard,
     currentCardSource,
     lastCardId,
+    encodeEnteredAt,
     revealEnteredAt,
     encodeCycleId,
     catalog,
     hydrate,
     runWakeHygiene,
     speakCurrentWord,
+    speakCurrentSentence,
+    speakPreviewPhrase,
     startStream,
     enterMasked,
     enterReveal,
+    isEncodeInputReady,
     isRevealInputReady,
+    markKnownDuringEncode,
     gradeCurrentCard,
     updateTheme,
     updateEncodeDuration,

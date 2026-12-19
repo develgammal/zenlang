@@ -13,7 +13,7 @@ const storageStore = useStorageStore();
 const zenStore = useZenStore();
 
 const DURATION_OPTIONS: readonly EncodeDurationSeconds[] = [10, 15, 30, 45, 60];
-const SPEECH_RATE_OPTIONS: readonly SpeechRateOption[] = [0.85, 1.0];
+const SPEECH_RATE_OPTIONS: readonly SpeechRateOption[] = [0.5, 0.7, 1.0];
 
 const customWordsInput = ref<string>('');
 const customWordsFeedback = ref<string>('');
@@ -41,7 +41,14 @@ const folderStatusText = computed<string>(() => {
 
 function handleVoiceChange(event: Event): void {
   const target = event.target as HTMLSelectElement;
-  zenStore.updateVoiceURI(target.value ? target.value : null);
+  const nextURI = target.value ? target.value : null;
+  zenStore.updateVoiceURI(nextURI);
+
+  const selectedVoice = nextURI
+    ? settingsStore.availableVoices.find((voice) => voice.voiceURI === nextURI)
+    : null;
+  const spokenName = selectedVoice ? selectedVoice.name : t('settings.speech.defaultVoiceSpoken');
+  zenStore.speakPreviewPhrase(t('settings.speech.voicePreview', { name: spokenName }));
 }
 
 function handleThemeSelect(theme: ThemeMode): void {
@@ -241,9 +248,7 @@ async function handleImportFile(event: Event): Promise<void> {
                 :data-testid="`speech-rate-${rate}`"
                 @click="zenStore.updateSpeechRate(rate)"
               >
-                {{
-                  rate === 0.85 ? t('settings.speech.rateSlow') : t('settings.speech.rateNormal')
-                }}
+                {{ t('settings.speech.rateOption', { rate: rate.toFixed(1) }) }}
               </button>
             </div>
           </section>

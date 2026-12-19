@@ -35,6 +35,11 @@ function handleSpeakClick(event: MouseEvent): void {
   event.stopPropagation();
   zenStore.speakCurrentWord();
 }
+
+function handleSpeakSentenceClick(event: MouseEvent): void {
+  event.stopPropagation();
+  zenStore.speakCurrentSentence();
+}
 </script>
 
 <template>
@@ -139,21 +144,48 @@ function handleSpeakClick(event: MouseEvent): void {
               :aria-hidden="!showSpanishContent"
             >
               <span class="joinery-rule" aria-hidden="true"></span>
-              <p
-                v-if="zenStore.currentCard.exampleEs"
-                class="example-es"
-                lang="es"
-                data-testid="example-es"
-              >
-                {{ zenStore.currentCard.exampleEs }}
-              </p>
+              <div v-if="zenStore.currentCard.exampleEs" class="example-es-row">
+                <p class="example-es" lang="es" data-testid="example-es">
+                  {{ zenStore.currentCard.exampleEs }}
+                </p>
+                <button
+                  id="speak-sentence-button"
+                  type="button"
+                  class="speaker-button speaker-button--sm"
+                  data-zen-control="speaker"
+                  data-testid="speak-sentence-button"
+                  :tabindex="showSpanishContent ? 0 : -1"
+                  :aria-label="t('stage.speakSentence')"
+                  :title="t('stage.speakSentence')"
+                  @click="handleSpeakSentenceClick"
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  </svg>
+                </button>
+              </div>
               <p v-if="zenStore.currentCard.exampleEn" class="example-en" data-testid="example-en">
                 {{ zenStore.currentCard.exampleEn }}
               </p>
             </div>
           </div>
 
-          <p class="masked-hint" :class="{ 'is-faded-out': !isMasked }" :aria-hidden="!isMasked">
+          <p class="stage-hint" :class="{ 'is-faded-out': !isEncode }" :aria-hidden="!isEncode">
+            {{ t('stage.encodeHint') }}
+          </p>
+
+          <p class="stage-hint" :class="{ 'is-faded-out': !isMasked }" :aria-hidden="!isMasked">
             {{ t('stage.maskedHint') }}
           </p>
         </div>
@@ -254,6 +286,7 @@ function handleSpeakClick(event: MouseEvent): void {
   min-height: clamp(20rem, 48dvh, 26rem);
   padding: var(--space-7) var(--space-5) var(--space-6);
   border-radius: var(--radius-md);
+  border: 1px solid var(--color-hairline);
   background-color: var(--color-surface);
   display: flex;
   flex-direction: column;
@@ -317,6 +350,12 @@ function handleSpeakClick(event: MouseEvent): void {
   background-color: var(--color-surface-hover);
 }
 
+.speaker-button--sm {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
 .english-translation {
   margin: 0;
   font-size: var(--text-translation);
@@ -353,6 +392,14 @@ function handleSpeakClick(event: MouseEvent): void {
   background-color: var(--color-hairline);
 }
 
+.example-es-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  max-width: 100%;
+}
+
 .example-es {
   margin: 0;
   font-family: var(--font-serif);
@@ -369,7 +416,7 @@ function handleSpeakClick(event: MouseEvent): void {
   color: var(--color-text-secondary);
 }
 
-.masked-hint {
+.stage-hint {
   position: absolute;
   bottom: var(--space-4);
   left: 0;

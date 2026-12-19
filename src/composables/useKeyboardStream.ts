@@ -22,7 +22,7 @@ export function useKeyboardStream(): void {
   const settingsStore = useSettingsStore();
 
   function onKeyDown(event: KeyboardEvent): void {
-    if (event.metaKey || event.ctrlKey || event.altKey) {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) {
       return;
     }
 
@@ -57,6 +57,12 @@ export function useKeyboardStream(): void {
     if (state === 'IDLE' && isSpace) {
       event.preventDefault();
       zenStore.startStream();
+      return;
+    }
+
+    if (state === 'ENCODE' && isSpace) {
+      event.preventDefault();
+      zenStore.markKnownDuringEncode();
       return;
     }
 
