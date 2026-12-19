@@ -95,7 +95,7 @@ export function useKeyboardStream(): void {
       return;
     }
 
-    if (state === 'ENCODE' && (isSpace || isArrowRight)) {
+    if (state === 'ENCODE' && isArrowRight) {
       event.preventDefault();
       zenStore.markKnownDuringEncode();
       return;

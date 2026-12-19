@@ -71,12 +71,8 @@ function handleCardClick(): void {
     zenStore.enterReveal();
     return;
   }
-  if (isTouchDevice.value) {
-    if (isEncode.value) {
-      zenStore.markKnownDuringEncode();
-    } else if (isReveal.value) {
-      zenStore.gradeCurrentCard('remembered');
-    }
+  if (isTouchDevice.value && isReveal.value) {
+    zenStore.gradeCurrentCard('remembered');
   }
 }
 
@@ -130,7 +126,7 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
         <div
           class="zen-card"
           :class="{
-            'zen-card--interactive': isMasked || isTouchDevice,
+            'zen-card--interactive': isMasked || (isTouchDevice && isReveal),
             'zen-card--touch': isTouchDevice,
           }"
           :role="isMasked ? 'button' : undefined"
@@ -327,62 +323,37 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             :aria-label="isTouchDevice ? t('stage.encodeHintAriaTouch') : t('stage.encodeHintAria')"
             data-testid="encode-hint"
           >
-            <template v-if="isTouchDevice">
-              <span class="gesture-badge gesture-badge--tap" aria-hidden="true">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
-                  <circle cx="12" cy="12" r="9" stroke-width="1.8" opacity="0.55" />
-                </svg>
-                <span>{{ t('stage.tapLabel') }}</span>
-              </span>
-              <span class="gesture-badge" aria-hidden="true">
-                <svg
-                  width="13"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <circle cx="4" cy="12" r="1.5" fill="currentColor" stroke="none" />
-                  <line x1="8" y1="12" x2="20" y2="12" />
-                  <polyline points="14 6 20 12 14 18" />
-                </svg>
-              </span>
-            </template>
-            <template v-else>
-              <kbd class="keycap keycap--space" aria-hidden="true">
-                <svg
-                  width="18"
-                  height="12"
-                  viewBox="0 0 24 14"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M3 6v3.5A1.5 1.5 0 0 0 4.5 11h15a1.5 1.5 0 0 0 1.5-1.5V6" />
-                </svg>
-              </kbd>
-              <kbd class="keycap" aria-hidden="true">
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                  <polyline points="12 5 19 12 12 19" />
-                </svg>
-              </kbd>
-            </template>
+            <span v-if="isTouchDevice" class="gesture-badge" aria-hidden="true">
+              <svg
+                width="13"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="4" cy="12" r="1.5" fill="currentColor" stroke="none" />
+                <line x1="8" y1="12" x2="20" y2="12" />
+                <polyline points="14 6 20 12 14 18" />
+              </svg>
+            </span>
+            <kbd v-else class="keycap" aria-hidden="true">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </kbd>
             <span>{{ t('stage.encodeHintSuffix') }}</span>
           </p>
 
