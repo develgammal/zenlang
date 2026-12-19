@@ -27,6 +27,12 @@ import { useSettingsStore } from './useSettingsStore';
 import { useStorageStore } from './useStorageStore';
 
 export const REVEAL_INPUT_DEBOUNCE_MS = 350;
+export const MAX_REPLAY_HALVINGS = 2;
+
+function computeReplayRate(baseRate: number, priorPlays: number): number {
+  const halvings = Math.min(MAX_REPLAY_HALVINGS, Math.max(0, priorPlays));
+  return Math.max(0.1, baseRate / 2 ** halvings);
+}
 
 export interface DuplicateWordMatch {
   readonly entry: VocabEntryDTO;
@@ -61,6 +67,13 @@ export const useZenStore = defineStore('zen', () => {
   const encodeEnteredAt = ref<number | null>(null);
   const revealEnteredAt = ref<number | null>(null);
   const encodeCycleId = ref<number>(0);
+  const wordPlayCount = ref<number>(0);
+  const sentencePlayCount = ref<number>(0);
+
+  function resetReplayCounts(): void {
+    wordPlayCount.value = 0;
+    sentencePlayCount.value = 0;
+  }
 
   const catalog = computed<readonly VocabEntryDTO[]>(() => [...customWords.value, ...builtInVocab]);
 
@@ -116,22 +129,18 @@ export const useZenStore = defineStore('zen', () => {
     if (!currentCard.value) {
       return;
     }
-    speakSpanish(
-      currentCard.value.es,
-      settingsStore.settings.voiceURI,
-      settingsStore.settings.speechRate,
-    );
+    const rate = computeReplayRate(settingsStore.settings.speechRate, wordPlayCount.value);
+    wordPlayCount.value += 1;
+    speakSpanish(currentCard.value.es, settingsStore.settings.voiceURI, rate);
   }
 
   function speakCurrentSentence(): void {
     if (!currentCard.value?.exampleEs) {
       return;
     }
-    speakSpanish(
-      currentCard.value.exampleEs,
-      settingsStore.settings.voiceURI,
-      settingsStore.settings.speechRate,
-    );
+    const rate = computeReplayRate(settingsStore.settings.speechRate, sentencePlayCount.value);
+    sentencePlayCount.value += 1;
+    speakSpanish(currentCard.value.exampleEs, settingsStore.settings.voiceURI, rate);
   }
 
   function speakPreviewPhrase(phrase: string): void {
@@ -160,6 +169,7 @@ export const useZenStore = defineStore('zen', () => {
     encodeEnteredAt.value = now;
     revealEnteredAt.value = null;
     encodeCycleId.value += 1;
+    resetReplayCounts();
     streamState.value = 'ENCODE';
 
     if (settingsStore.settings.vocalMode) {
@@ -185,6 +195,7 @@ export const useZenStore = defineStore('zen', () => {
     currentCardSource.value = null;
     encodeEnteredAt.value = null;
     revealEnteredAt.value = null;
+    resetReplayCounts();
     streamState.value = 'IDLE';
   }
 
@@ -202,6 +213,7 @@ export const useZenStore = defineStore('zen', () => {
     }
     streamState.value = 'REVEAL';
     revealEnteredAt.value = now;
+    resetReplayCounts();
 
     if (settingsStore.settings.vocalMode) {
       playZenTone('reveal');
@@ -294,6 +306,7 @@ export const useZenStore = defineStore('zen', () => {
 
   function updateSpeechRate(rate: SpeechRateOption): void {
     settingsStore.setSpeechRate(rate);
+    resetReplayCounts();
     persistNow();
   }
 

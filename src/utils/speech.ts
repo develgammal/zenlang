@@ -1,4 +1,4 @@
-import type { SpeechRateOption, SpeechVoiceOptionDTO } from '@/types';
+import type { SpeechVoiceOptionDTO } from '@/types';
 
 const PREFERRED_LOCALES = ['es-es', 'es-mx', 'es-419', 'es-us'];
 
@@ -64,11 +64,7 @@ function clearPendingSpeakTimeout(): void {
   }
 }
 
-export function speakSpanish(
-  text: string,
-  voiceURI: string | null,
-  rate: SpeechRateOption,
-): boolean {
+export function speakSpanish(text: string, voiceURI: string | null, rate: number): boolean {
   if (!isSpeechSupported() || typeof SpeechSynthesisUtterance === 'undefined') {
     return false;
   }
@@ -98,7 +94,7 @@ export function speakSpanish(
     } else {
       utterance.lang = 'es-ES';
     }
-    utterance.rate = rate;
+    utterance.rate = Math.min(10, Math.max(0.1, rate));
 
     if (wasActive) {
       // Short breather prevents Chromium/Windows SAPI from dropping an utterance

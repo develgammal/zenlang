@@ -109,6 +109,41 @@ describe('useZenStore', () => {
     expect(speakSpy).toHaveBeenCalledTimes(2);
   });
 
+  it('progressively halves speech rate on repeated word/sentence replays (capped at 1/4) without mutating global speed', () => {
+    const zen = useZenStore();
+    const settings = useSettingsStore();
+    const baseNow = 1_700_000_000_000;
+
+    zen.updateSpeechRate(1.0);
+    zen.startStream(baseNow); // auto-plays word #1 at 1.0x
+    expect((speakSpy.mock.calls[0]?.[0] as { rate?: number })?.rate).toBe(1.0);
+
+    // Manual word replays: 0.5x -> 0.25x -> 0.25x (slowest cap)
+    zen.speakCurrentWord();
+    zen.speakCurrentWord();
+    zen.speakCurrentWord();
+    expect((speakSpy.mock.calls[1]?.[0] as { rate?: number })?.rate).toBe(0.5);
+    expect((speakSpy.mock.calls[2]?.[0] as { rate?: number })?.rate).toBe(0.25);
+    expect((speakSpy.mock.calls[3]?.[0] as { rate?: number })?.rate).toBe(0.25);
+
+    // Sentence has independent replay progression: 1.0x -> 0.5x -> 0.25x -> 0.25x
+    zen.speakCurrentSentence();
+    zen.speakCurrentSentence();
+    zen.speakCurrentSentence();
+    zen.speakCurrentSentence();
+    expect((speakSpy.mock.calls[4]?.[0] as { rate?: number })?.rate).toBe(1.0);
+    expect((speakSpy.mock.calls[5]?.[0] as { rate?: number })?.rate).toBe(0.5);
+    expect((speakSpy.mock.calls[6]?.[0] as { rate?: number })?.rate).toBe(0.25);
+    expect((speakSpy.mock.calls[7]?.[0] as { rate?: number })?.rate).toBe(0.25);
+
+    // Global speech speed remains untouched
+    expect(settings.settings.speechRate).toBe(1.0);
+
+    // Advancing to next card resets replay speed back to global speed
+    zen.markKnownDuringEncode(baseNow + REVEAL_INPUT_DEBOUNCE_MS + 10);
+    expect((speakSpy.mock.calls[8]?.[0] as { rate?: number })?.rate).toBe(1.0);
+  });
+
   it('speaks the full example sentence and voice preview phrases on demand', () => {
     const zen = useZenStore();
     zen.startStream(1_700_000_000_000);
