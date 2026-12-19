@@ -95,14 +95,24 @@ test.describe('ZenLang critical user journeys', () => {
     await page.getByTestId('speech-rate-0.7').click();
     await expect(page.getByTestId('speech-rate-0.7')).toHaveAttribute('aria-checked', 'true');
 
-    // Add a custom word via separate Español & English inputs
+    // Add a custom word via separate Español, English & Sentence inputs
     const addButton = page.getByTestId('add-custom-word-button');
     await expect(addButton).toBeDisabled();
     await page.getByTestId('custom-word-es').fill('el sosiego');
     await expect(addButton).toBeDisabled();
     await page.getByTestId('custom-word-en').fill('stillness');
+    await page.getByTestId('custom-word-sentence').fill('Busco un momento de sosiego.');
     await expect(addButton).toBeEnabled();
     await addButton.click();
+
+    // Duplicate check triggers confirmation modal for an existing built-in word
+    await page.getByTestId('custom-word-es').fill('casa');
+    await page.getByTestId('custom-word-en').fill('home');
+    await addButton.click();
+    await expect(page.getByTestId('duplicate-word-modal')).toBeVisible();
+    await expect(page.getByTestId('duplicate-es')).toHaveText('la casa');
+    await page.getByTestId('duplicate-cancel-button').click();
+    await expect(page.getByTestId('duplicate-word-modal')).toBeHidden();
 
     // Confirm row appears in the scrollable live-editable table and live edit works
     const enCell = page.getByTestId('custom-table-en-input').first();
@@ -125,12 +135,17 @@ test.describe('ZenLang critical user journeys', () => {
     await expect(page.getByTestId('zen-card-shell')).toHaveAttribute('data-stream-state', 'ENCODE');
     await expect(page.getByTestId('spanish-word')).toHaveText('el sosiego');
     await expect(page.getByTestId('english-cue')).toHaveText('calmness');
+    await expect(page.getByTestId('example-es')).toHaveText('Busco un momento de sosiego.');
 
     // Pressing ArrowRight during ENCODE (after debounce) marks remembered and advances to next word
     await page.waitForTimeout(400);
     await page.keyboard.press('ArrowRight');
     await expect(page.getByTestId('zen-card-shell')).toHaveAttribute('data-stream-state', 'ENCODE');
     await expect(page.getByTestId('spanish-word')).not.toHaveText('el sosiego');
+
+    // Clicking the ZenLang header wordmark returns to home page (IDLE)
+    await page.getByTestId('home-button').click();
+    await expect(page.getByTestId('start-stream-button')).toBeVisible();
 
     expect(errors).toEqual([]);
   });

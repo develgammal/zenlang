@@ -92,7 +92,7 @@
 
   /* Layout Constraints */
   --card-max-width: 40rem;
-  --drawer-width: min(100vw, 27rem);
+  --drawer-width: min(100vw, 31rem);
 
   /* Radii (Subtle joinery softness) */
   --radius-sm: 4px;
@@ -107,4 +107,5 @@
   --z-header: 10;
   --z-backdrop: 30;
   --z-drawer: 40;
+  --z-modal: 60;
 }

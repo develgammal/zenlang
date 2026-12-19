@@ -19,7 +19,19 @@ const showReconnectPill = computed<boolean>(() => storageStore.status === 'needs
 
 <template>
   <header class="zen-header">
-    <h1 class="wordmark">{{ t('app.name') }}</h1>
+    <h1 class="wordmark">
+      <button
+        id="home-button"
+        type="button"
+        class="wordmark-button"
+        data-zen-control="utility"
+        data-testid="home-button"
+        :title="t('header.goHome')"
+        @click="zenStore.returnHome()"
+      >
+        {{ t('app.name') }}
+      </button>
+    </h1>
 
     <div class="controls">
       <Transition name="zen-fade">
@@ -134,6 +146,20 @@ const showReconnectPill = computed<boolean>(() => storageStore.status === 'needs
   letter-spacing: var(--tracking-brand);
   color: var(--color-text-secondary);
   user-select: none;
+}
+
+.wordmark-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.4rem;
+  margin-left: -0.4rem;
+  border-radius: var(--radius-sm);
+  letter-spacing: inherit;
+  transition: color var(--transition-fade);
+}
+
+.wordmark-button:hover {
+  color: var(--color-text-primary);
 }
 
 .controls {

@@ -4,6 +4,7 @@
     "skipToMain": "Skip to main content"
   },
   "header": {
+    "goHome": "Return to home",
     "vocalModeOn": "Vocal mode enabled. Switch to silent mode.",
     "vocalModeOff": "Silent mode enabled. Switch to vocal mode.",
     "openSettings": "Open settings",
@@ -63,14 +64,29 @@
       "label": "Custom words",
       "spanishLabel": "Español",
       "englishLabel": "English",
+      "sentenceLabel": "Sentence",
       "spanishPlaceholder": "el sosiego",
       "englishPlaceholder": "stillness",
+      "sentencePlaceholder": "Busco un momento de sosiego. (optional)",
       "addButton": "Add",
       "emptyList": "No custom words yet. Added words appear first.",
       "editSpanishAria": "Edit Spanish word for {word}",
       "editEnglishAria": "Edit English translation for {word}",
+      "editSentenceAria": "Edit example sentence for {word}",
       "removeWordAria": "Remove custom word {word}",
-      "actionsColumn": "Actions"
+      "actionsColumn": "Actions",
+      "duplicateModal": {
+        "title": "Word already exists",
+        "originBuiltIn": "Built-in dictionary",
+        "originCustom": "Your custom words",
+        "matchedSpanish": "Matches Español",
+        "matchedEnglish": "Matches English",
+        "matchedBoth": "Matches both",
+        "noSentence": "No example sentence",
+        "question": "Do you still want to add it?",
+        "cancel": "Cancel",
+        "confirm": "Add anyway"
+      }
     },
     "backup": {
       "label": "Backup",

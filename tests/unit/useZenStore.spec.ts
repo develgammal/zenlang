@@ -125,22 +125,54 @@ describe('useZenStore', () => {
     expect(previewUtterance?.text).toBe('Hola. Esta es la voz System default Spanish.');
   });
 
-  it('adds, live-edits, and removes custom words safely', () => {
+  it('adds, live-edits (including sentence), removes custom words, and detects duplicates', () => {
     const zen = useZenStore();
     expect(zen.addCustomWord('   ', 'stillness')).toBe(false);
-    expect(zen.addCustomWord('el sosiego', 'stillness')).toBe(true);
+    expect(zen.addCustomWord('el sosiego', 'stillness', 'Busco un poco de sosiego.')).toBe(true);
     expect(zen.customWords).toHaveLength(1);
+    expect(zen.customWords[0]?.exampleEs).toBe('Busco un poco de sosiego.');
+
+    // Duplicate checker matches built-in words (with or without Spanish article, and English gloss)
+    const builtInSpanishMatch = zen.findDuplicateWord('casa', 'cabin');
+    expect(builtInSpanishMatch?.origin).toBe('built-in');
+    expect(builtInSpanishMatch?.matchedOn).toBe('spanish');
+    expect(builtInSpanishMatch?.entry.es).toBe('la casa');
+
+    const builtInEnglishMatch = zen.findDuplicateWord('la vivienda', 'house');
+    expect(builtInEnglishMatch?.origin).toBe('built-in');
+    expect(builtInEnglishMatch?.matchedOn).toBe('english');
+
+    // Duplicate checker matches custom words too
+    const customMatch = zen.findDuplicateWord('sosiego', 'stillness');
+    expect(customMatch?.origin).toBe('custom');
+    expect(customMatch?.matchedOn).toBe('both');
 
     const addedId = zen.customWords[0]?.id ?? '';
-    expect(zen.updateCustomWord(addedId, { en: 'calmness' })).toBe(true);
+    expect(
+      zen.updateCustomWord(addedId, { en: 'calmness', exampleEs: 'Necesito más sosiego.' }),
+    ).toBe(true);
     expect(zen.customWords[0]?.en).toBe('calmness');
+    expect(zen.customWords[0]?.exampleEs).toBe('Necesito más sosiego.');
 
-    // Blank edits are rejected without corrupting existing text
+    // Blank edits on es/en are rejected without corrupting existing text, while sentence can be cleared
     expect(zen.updateCustomWord(addedId, { es: '   ' })).toBe(false);
     expect(zen.customWords[0]?.es).toBe('el sosiego');
+    expect(zen.updateCustomWord(addedId, { exampleEs: '' })).toBe(true);
+    expect(zen.customWords[0]?.exampleEs).toBe('');
 
     expect(zen.removeCustomWord(addedId)).toBe(true);
     expect(zen.customWords).toHaveLength(0);
+  });
+
+  it('returns to IDLE home screen when returnHome is called', () => {
+    const zen = useZenStore();
+    zen.startStream(1_700_000_000_000);
+    expect(zen.streamState).toBe('ENCODE');
+    expect(zen.currentCard).not.toBeNull();
+
+    zen.returnHome();
+    expect(zen.streamState).toBe('IDLE');
+    expect(zen.currentCard).toBeNull();
   });
 
   it('adds custom words and supports JSON backup export/import round-trip', () => {

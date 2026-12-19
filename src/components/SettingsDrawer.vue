@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useStorageStore } from '@/stores/useStorageStore';
-import { useZenStore } from '@/stores/useZenStore';
+import { type DuplicateWordMatch, useZenStore } from '@/stores/useZenStore';
 import type { EncodeDurationSeconds, SpeechRateOption, ThemeMode } from '@/types';
 import { SYNC_FILENAME } from '@/utils/storage';
 
@@ -17,13 +17,36 @@ const SPEECH_RATE_OPTIONS: readonly SpeechRateOption[] = [0.5, 0.7, 1.0];
 
 const customEsInput = ref<string>('');
 const customEnInput = ref<string>('');
+const customSentenceInput = ref<string>('');
 const customEsInputRef = ref<HTMLInputElement | null>(null);
+const duplicateMatch = ref<DuplicateWordMatch | null>(null);
 const backupFeedback = ref<string>('');
 const fileInputRef = ref<HTMLInputElement | null>(null);
 
 const canAddCustomWord = computed<boolean>(
   () => customEsInput.value.trim().length > 0 && customEnInput.value.trim().length > 0,
 );
+
+const duplicateOriginLabel = computed<string>(() => {
+  if (!duplicateMatch.value) {
+    return '';
+  }
+  return duplicateMatch.value.origin === 'custom'
+    ? t('settings.customWords.duplicateModal.originCustom')
+    : t('settings.customWords.duplicateModal.originBuiltIn');
+});
+
+const duplicateMatchedLabel = computed<string>(() => {
+  if (!duplicateMatch.value) {
+    return '';
+  }
+  if (duplicateMatch.value.matchedOn === 'both') {
+    return t('settings.customWords.duplicateModal.matchedBoth');
+  }
+  return duplicateMatch.value.matchedOn === 'spanish'
+    ? t('settings.customWords.duplicateModal.matchedSpanish')
+    : t('settings.customWords.duplicateModal.matchedEnglish');
+});
 
 const folderStatusText = computed<string>(() => {
   switch (storageStore.status) {
@@ -60,27 +83,66 @@ function handleThemeSelect(theme: ThemeMode): void {
   zenStore.updateTheme(theme);
 }
 
-function handleAddCustomWord(): void {
-  if (!canAddCustomWord.value) {
-    return;
-  }
-  const added = zenStore.addCustomWord(customEsInput.value, customEnInput.value);
+function commitNewCustomWord(): void {
+  const added = zenStore.addCustomWord(
+    customEsInput.value,
+    customEnInput.value,
+    customSentenceInput.value,
+  );
   if (added) {
     customEsInput.value = '';
     customEnInput.value = '';
+    customSentenceInput.value = '';
+    duplicateMatch.value = null;
     customEsInputRef.value?.focus();
   }
 }
 
+function handleAddCustomWord(): void {
+  if (!canAddCustomWord.value) {
+    return;
+  }
+  const existing = zenStore.findDuplicateWord(customEsInput.value, customEnInput.value);
+  if (existing) {
+    duplicateMatch.value = existing;
+    return;
+  }
+  commitNewCustomWord();
+}
+
+function handleConfirmDuplicateAdd(): void {
+  commitNewCustomWord();
+}
+
+function handleCancelDuplicateAdd(): void {
+  duplicateMatch.value = null;
+}
+
+function handleCaptureEscape(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && duplicateMatch.value) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    duplicateMatch.value = null;
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleCaptureEscape, true);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleCaptureEscape, true);
+});
+
 function handleCustomWordCellCommit(
   wordId: string,
-  field: 'es' | 'en',
+  field: 'es' | 'en' | 'exampleEs',
   fallbackValue: string,
   event: Event,
 ): void {
   const input = event.target as HTMLInputElement;
   const trimmed = input.value.trim();
-  if (!trimmed) {
+  if (field !== 'exampleEs' && !trimmed) {
     input.value = fallbackValue;
     return;
   }
@@ -333,51 +395,70 @@ async function handleImportFile(event: Event): Promise<void> {
             </div>
           </section>
 
-          <!-- 5. Custom Words (Español + English inputs + live-editable scrollable table) -->
+          <!-- 5. Custom Words (Español + English + Sentence inputs + 3-row scrollable live-editable table) -->
           <section class="setting-group">
             <span class="setting-label">{{ t('settings.customWords.label') }}</span>
 
             <form class="custom-word-form" @submit.prevent="handleAddCustomWord">
-              <div class="custom-field">
-                <label class="custom-field-label" for="custom-word-es">
-                  {{ t('settings.customWords.spanishLabel') }}
-                </label>
-                <input
-                  id="custom-word-es"
-                  ref="customEsInputRef"
-                  v-model="customEsInput"
-                  type="text"
-                  lang="es"
-                  class="zen-input"
-                  :placeholder="t('settings.customWords.spanishPlaceholder')"
-                  data-testid="custom-word-es"
-                />
+              <div class="custom-word-pair">
+                <div class="custom-field">
+                  <label class="custom-field-label" for="custom-word-es">
+                    {{ t('settings.customWords.spanishLabel') }}
+                  </label>
+                  <input
+                    id="custom-word-es"
+                    ref="customEsInputRef"
+                    v-model="customEsInput"
+                    type="text"
+                    lang="es"
+                    class="zen-input"
+                    :placeholder="t('settings.customWords.spanishPlaceholder')"
+                    data-testid="custom-word-es"
+                  />
+                </div>
+
+                <div class="custom-field">
+                  <label class="custom-field-label" for="custom-word-en">
+                    {{ t('settings.customWords.englishLabel') }}
+                  </label>
+                  <input
+                    id="custom-word-en"
+                    v-model="customEnInput"
+                    type="text"
+                    lang="en"
+                    class="zen-input"
+                    :placeholder="t('settings.customWords.englishPlaceholder')"
+                    data-testid="custom-word-en"
+                  />
+                </div>
               </div>
 
-              <div class="custom-field">
-                <label class="custom-field-label" for="custom-word-en">
-                  {{ t('settings.customWords.englishLabel') }}
-                </label>
-                <input
-                  id="custom-word-en"
-                  v-model="customEnInput"
-                  type="text"
-                  lang="en"
-                  class="zen-input"
-                  :placeholder="t('settings.customWords.englishPlaceholder')"
-                  data-testid="custom-word-en"
-                />
-              </div>
+              <div class="custom-word-sentence-row">
+                <div class="custom-field">
+                  <label class="custom-field-label" for="custom-word-sentence">
+                    {{ t('settings.customWords.sentenceLabel') }}
+                  </label>
+                  <input
+                    id="custom-word-sentence"
+                    v-model="customSentenceInput"
+                    type="text"
+                    lang="es"
+                    class="zen-input"
+                    :placeholder="t('settings.customWords.sentencePlaceholder')"
+                    data-testid="custom-word-sentence"
+                  />
+                </div>
 
-              <button
-                id="add-custom-word-button"
-                type="submit"
-                class="zen-button zen-button--accent custom-add-button"
-                :disabled="!canAddCustomWord"
-                data-testid="add-custom-word-button"
-              >
-                {{ t('settings.customWords.addButton') }}
-              </button>
+                <button
+                  id="add-custom-word-button"
+                  type="submit"
+                  class="zen-button zen-button--accent custom-add-button"
+                  :disabled="!canAddCustomWord"
+                  data-testid="add-custom-word-button"
+                >
+                  {{ t('settings.customWords.addButton') }}
+                </button>
+              </div>
             </form>
 
             <div class="custom-table-shell" data-testid="custom-words-table-shell">
@@ -388,8 +469,15 @@ async function handleImportFile(event: Event): Promise<void> {
               >
                 <thead>
                   <tr>
-                    <th scope="col">{{ t('settings.customWords.spanishLabel') }}</th>
-                    <th scope="col">{{ t('settings.customWords.englishLabel') }}</th>
+                    <th scope="col" class="col-word">
+                      {{ t('settings.customWords.spanishLabel') }}
+                    </th>
+                    <th scope="col" class="col-word">
+                      {{ t('settings.customWords.englishLabel') }}
+                    </th>
+                    <th scope="col" class="col-sentence">
+                      {{ t('settings.customWords.sentenceLabel') }}
+                    </th>
                     <th scope="col" class="custom-table-action-col">
                       <span class="sr-only">{{ t('settings.customWords.actionsColumn') }}</span>
                     </th>
@@ -422,6 +510,21 @@ async function handleImportFile(event: Event): Promise<void> {
                         :aria-label="t('settings.customWords.editEnglishAria', { word: word.es })"
                         data-testid="custom-table-en-input"
                         @blur="handleCustomWordCellCommit(word.id, 'en', word.en, $event)"
+                        @keydown="handleCellKeydown"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        lang="es"
+                        class="table-cell-input"
+                        :value="word.exampleEs"
+                        placeholder="—"
+                        :aria-label="t('settings.customWords.editSentenceAria', { word: word.es })"
+                        data-testid="custom-table-sentence-input"
+                        @blur="
+                          handleCustomWordCellCommit(word.id, 'exampleEs', word.exampleEs, $event)
+                        "
                         @keydown="handleCellKeydown"
                       />
                     </td>
@@ -499,6 +602,88 @@ async function handleImportFile(event: Event): Promise<void> {
           </section>
         </div>
       </aside>
+    </div>
+  </Transition>
+
+  <!-- Duplicate Word Confirmation Modal -->
+  <Transition name="zen-fade">
+    <div
+      v-if="duplicateMatch"
+      class="modal-layer"
+      data-testid="duplicate-word-modal-layer"
+      @click.self="handleCancelDuplicateAdd"
+    >
+      <div
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="duplicate-modal-title"
+        data-testid="duplicate-word-modal"
+      >
+        <div class="modal-header">
+          <h3 id="duplicate-modal-title" class="modal-title">
+            {{ t('settings.customWords.duplicateModal.title') }}
+          </h3>
+          <div class="modal-badges">
+            <span class="modal-badge modal-badge--origin" data-testid="duplicate-origin">
+              {{ duplicateOriginLabel }}
+            </span>
+            <span class="modal-badge" data-testid="duplicate-matched-on">
+              {{ duplicateMatchedLabel }}
+            </span>
+          </div>
+        </div>
+
+        <dl class="duplicate-preview" data-testid="duplicate-preview">
+          <div class="duplicate-preview-row">
+            <dt>{{ t('settings.customWords.spanishLabel') }}</dt>
+            <dd class="duplicate-es" lang="es" data-testid="duplicate-es">
+              {{ duplicateMatch.entry.es }}
+            </dd>
+          </div>
+          <div class="duplicate-preview-row">
+            <dt>{{ t('settings.customWords.englishLabel') }}</dt>
+            <dd data-testid="duplicate-en">{{ duplicateMatch.entry.en }}</dd>
+          </div>
+          <div class="duplicate-preview-row">
+            <dt>{{ t('settings.customWords.sentenceLabel') }}</dt>
+            <dd data-testid="duplicate-sentence">
+              <template v-if="duplicateMatch.entry.exampleEs">
+                <span class="duplicate-sentence-es" lang="es">
+                  {{ duplicateMatch.entry.exampleEs }}
+                </span>
+                <span v-if="duplicateMatch.entry.exampleEn" class="duplicate-sentence-en">
+                  {{ duplicateMatch.entry.exampleEn }}
+                </span>
+              </template>
+              <span v-else class="duplicate-sentence-empty">
+                {{ t('settings.customWords.duplicateModal.noSentence') }}
+              </span>
+            </dd>
+          </div>
+        </dl>
+
+        <p class="modal-question">{{ t('settings.customWords.duplicateModal.question') }}</p>
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="zen-button"
+            data-testid="duplicate-cancel-button"
+            @click="handleCancelDuplicateAdd"
+          >
+            {{ t('settings.customWords.duplicateModal.cancel') }}
+          </button>
+          <button
+            type="button"
+            class="zen-button zen-button--accent"
+            data-testid="duplicate-confirm-button"
+            @click="handleConfirmDuplicateAdd"
+          >
+            {{ t('settings.customWords.duplicateModal.confirm') }}
+          </button>
+        </div>
+      </div>
     </div>
   </Transition>
 </template>
@@ -645,8 +830,20 @@ async function handleImportFile(event: Event): Promise<void> {
 }
 
 .custom-word-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.custom-word-pair {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.custom-word-sentence-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: var(--space-2);
 }
@@ -667,8 +864,9 @@ async function handleImportFile(event: Event): Promise<void> {
   white-space: nowrap;
 }
 
+/* Sticky header (~2rem) + strictly 3 rows (~3 x 2.3rem) before scrolling */
 .custom-table-shell {
-  max-height: 12rem;
+  max-height: 9rem;
   overflow-y: auto;
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-md);
@@ -686,16 +884,26 @@ async function handleImportFile(event: Event): Promise<void> {
   position: sticky;
   top: 0;
   z-index: 1;
+  height: 2rem;
   background-color: var(--color-surface);
   color: var(--color-text-secondary);
   font-size: var(--text-xs);
   font-weight: 500;
   text-align: left;
-  padding: 0.45rem 0.55rem;
+  padding: 0 0.5rem;
   border-bottom: 1px solid var(--color-hairline);
 }
 
+.col-word {
+  width: 28%;
+}
+
+.col-sentence {
+  width: 36%;
+}
+
 .custom-table tbody tr {
+  height: 2.3rem;
   border-bottom: 1px solid var(--color-hairline);
 }
 
@@ -704,7 +912,7 @@ async function handleImportFile(event: Event): Promise<void> {
 }
 
 .custom-table tbody td {
-  padding: 0.15rem 0.2rem;
+  padding: 0.12rem 0.18rem;
   vertical-align: middle;
 }
 
@@ -715,13 +923,18 @@ async function handleImportFile(event: Event): Promise<void> {
 
 .table-cell-input {
   width: 100%;
-  padding: 0.32rem 0.38rem;
+  padding: 0.3rem 0.35rem;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-primary);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   min-width: 0;
+}
+
+.table-cell-input::placeholder {
+  color: var(--color-text-secondary);
+  opacity: 0.5;
 }
 
 .table-cell-input:hover {
@@ -755,6 +968,134 @@ async function handleImportFile(event: Event): Promise<void> {
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
   text-align: center;
+}
+
+/* Duplicate Word Confirmation Modal */
+.modal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background-color: var(--color-backdrop);
+  backdrop-filter: blur(4px);
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 26rem;
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-bg);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.modal-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.modal-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 400;
+  color: var(--color-text-primary);
+}
+
+.modal-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.modal-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  background-color: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+
+.modal-badge--origin {
+  background-color: var(--color-accent-subtle);
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+.duplicate-preview {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.duplicate-preview-row {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.duplicate-preview-row dt {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.duplicate-preview-row dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  word-break: break-word;
+}
+
+.duplicate-es {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+}
+
+.duplicate-sentence-es {
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+
+.duplicate-sentence-en {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.duplicate-sentence-empty {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  opacity: 0.75;
+}
+
+.modal-question {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .action-row {

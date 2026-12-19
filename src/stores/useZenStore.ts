@@ -28,6 +28,22 @@ import { useStorageStore } from './useStorageStore';
 
 export const REVEAL_INPUT_DEBOUNCE_MS = 350;
 
+export interface DuplicateWordMatch {
+  readonly entry: VocabEntryDTO;
+  readonly origin: 'custom' | 'built-in';
+  readonly matchedOn: 'spanish' | 'english' | 'both';
+}
+
+const LEADING_SPANISH_ARTICLE_RE = /^(?:el\/la|los|las|el|la)\s+/i;
+
+function normalizeMatchText(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function stripLeadingSpanishArticle(value: string): string {
+  return value.replace(LEADING_SPANISH_ARTICLE_RE, '').trim();
+}
+
 const builtInVocab: readonly VocabEntryDTO[] = builtInVocabRaw as VocabEntryDTO[];
 
 export const useZenStore = defineStore('zen', () => {
@@ -162,6 +178,16 @@ export const useZenStore = defineStore('zen', () => {
     loadNextEncodeCard(now);
   }
 
+  function returnHome(): void {
+    cancelSpeech();
+    settingsStore.closeDrawer();
+    currentCard.value = null;
+    currentCardSource.value = null;
+    encodeEnteredAt.value = null;
+    revealEnteredAt.value = null;
+    streamState.value = 'IDLE';
+  }
+
   function enterMasked(): void {
     if (streamState.value !== 'ENCODE') {
       return;
@@ -271,9 +297,53 @@ export const useZenStore = defineStore('zen', () => {
     persistNow();
   }
 
-  function addCustomWord(es: string, en: string): boolean {
+  function findDuplicateWord(es: string, en: string): DuplicateWordMatch | null {
+    const normEs = normalizeMatchText(es);
+    const baseEs = stripLeadingSpanishArticle(normEs);
+    const normEn = normalizeMatchText(en);
+    const enParts = normEn
+      .split(';')
+      .map((part) => part.trim())
+      .filter(Boolean);
+
+    if (!normEs && !normEn) {
+      return null;
+    }
+
+    for (const entry of catalog.value) {
+      const entryEs = normalizeMatchText(entry.es);
+      const entryBaseEs = stripLeadingSpanishArticle(entryEs);
+      const spanishMatched =
+        normEs.length > 0 && (entryEs === normEs || (baseEs.length > 0 && entryBaseEs === baseEs));
+
+      const entryEn = normalizeMatchText(entry.en);
+      const entryEnParts = entryEn
+        .split(';')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      const englishMatched =
+        normEn.length > 0 &&
+        (entryEn === normEn ||
+          entryEnParts.includes(normEn) ||
+          enParts.some((part) => entryEnParts.includes(part)));
+
+      if (spanishMatched || englishMatched) {
+        return {
+          entry,
+          origin: entry.isCustom ? 'custom' : 'built-in',
+          matchedOn:
+            spanishMatched && englishMatched ? 'both' : spanishMatched ? 'spanish' : 'english',
+        };
+      }
+    }
+
+    return null;
+  }
+
+  function addCustomWord(es: string, en: string, exampleEs: string = ''): boolean {
     const cleanEs = es.trim();
     const cleanEn = en.trim();
+    const cleanSentence = exampleEs.trim();
     if (!cleanEs || !cleanEn) {
       return false;
     }
@@ -286,7 +356,7 @@ export const useZenStore = defineStore('zen', () => {
       rank: lowestExistingRank - 1,
       es: cleanEs,
       en: cleanEn,
-      exampleEs: '',
+      exampleEs: cleanSentence,
       exampleEn: '',
       isCustom: true,
     };
@@ -296,7 +366,10 @@ export const useZenStore = defineStore('zen', () => {
     return true;
   }
 
-  function updateCustomWord(id: string, updates: { es?: string; en?: string }): boolean {
+  function updateCustomWord(
+    id: string,
+    updates: { es?: string; en?: string; exampleEs?: string },
+  ): boolean {
     const idx = customWords.value.findIndex((item) => item.id === id);
     if (idx === -1) {
       return false;
@@ -309,11 +382,13 @@ export const useZenStore = defineStore('zen', () => {
 
     const nextEs = updates.es !== undefined ? updates.es.trim() : existing.es;
     const nextEn = updates.en !== undefined ? updates.en.trim() : existing.en;
+    const nextExampleEs =
+      updates.exampleEs !== undefined ? updates.exampleEs.trim() : existing.exampleEs;
     if (!nextEs || !nextEn) {
       return false;
     }
 
-    if (nextEs === existing.es && nextEn === existing.en) {
+    if (nextEs === existing.es && nextEn === existing.en && nextExampleEs === existing.exampleEs) {
       return true;
     }
 
@@ -321,6 +396,7 @@ export const useZenStore = defineStore('zen', () => {
       ...existing,
       es: nextEs,
       en: nextEn,
+      exampleEs: nextExampleEs,
     };
 
     const nextList = [...customWords.value];
@@ -439,6 +515,7 @@ export const useZenStore = defineStore('zen', () => {
     speakCurrentSentence,
     speakPreviewPhrase,
     startStream,
+    returnHome,
     enterMasked,
     enterReveal,
     isEncodeInputReady,
@@ -450,6 +527,7 @@ export const useZenStore = defineStore('zen', () => {
     toggleVocalMode,
     updateVoiceURI,
     updateSpeechRate,
+    findDuplicateWord,
     addCustomWord,
     updateCustomWord,
     removeCustomWord,
