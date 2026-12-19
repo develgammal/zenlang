@@ -13,6 +13,7 @@ import {
   queryDirectoryPermission,
   readDataFromDirectory,
   requestDirectoryPermission,
+  revealLocalDirectory,
   saveDirectoryHandle,
   saveToLocalStorage,
   writeDataToDirectory,
@@ -125,6 +126,13 @@ export const useStorageStore = defineStore('storage', () => {
     }
   }
 
+  async function revealFolder(): Promise<void> {
+    if (!directoryHandle.value) {
+      return;
+    }
+    await revealLocalDirectory(directoryHandle.value);
+  }
+
   async function disconnectFolder(): Promise<void> {
     await clearSavedDirectoryHandle();
     directoryHandle.value = null;
@@ -150,6 +158,7 @@ export const useStorageStore = defineStore('storage', () => {
     initFolderSync,
     chooseFolder,
     reconnectFolder,
+    revealFolder,
     disconnectFolder,
     persist,
   };

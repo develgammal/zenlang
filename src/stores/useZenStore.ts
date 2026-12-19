@@ -473,6 +473,10 @@ export const useZenStore = defineStore('zen', () => {
     }
   }
 
+  async function revealLocalFolder(): Promise<void> {
+    await storageStore.revealFolder();
+  }
+
   async function disconnectLocalFolder(): Promise<void> {
     await storageStore.disconnectFolder();
   }
@@ -534,6 +538,7 @@ export const useZenStore = defineStore('zen', () => {
     addCustomWords,
     chooseLocalFolder,
     reconnectLocalFolder,
+    revealLocalFolder,
     disconnectLocalFolder,
     exportBackupJson,
     importBackupJson,

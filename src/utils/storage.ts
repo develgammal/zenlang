@@ -141,6 +141,49 @@ export async function pickLocalDirectory(): Promise<ExtendedFileSystemDirectoryH
   return win.showDirectoryPicker({ id: 'zenlang-sync', mode: 'readwrite' });
 }
 
+/**
+ * Opens the native OS file dialog directly inside the synced directory handle
+ * so the user can inspect the full OS path in the dialog address bar and see `zenlang-data.json`.
+ */
+export async function revealLocalDirectory(
+  handle: ExtendedFileSystemDirectoryHandle,
+): Promise<boolean> {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  const win = window as WindowWithDirectoryPicker;
+
+  try {
+    if (typeof win.showOpenFilePicker === 'function') {
+      await win.showOpenFilePicker({
+        startIn: handle,
+        types: [
+          {
+            description: 'ZenLang Data',
+            accept: { 'application/json': ['.json'] },
+          },
+        ],
+      });
+      return true;
+    }
+
+    if (typeof win.showDirectoryPicker === 'function') {
+      await win.showDirectoryPicker({
+        startIn: handle,
+        mode: 'read',
+      });
+      return true;
+    }
+
+    return false;
+  } catch (error: unknown) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return true;
+    }
+    return false;
+  }
+}
+
 export async function queryDirectoryPermission(
   handle: ExtendedFileSystemDirectoryHandle,
 ): Promise<FsPermissionState> {

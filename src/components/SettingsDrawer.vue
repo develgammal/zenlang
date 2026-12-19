@@ -52,7 +52,8 @@ const folderStatusText = computed<string>(() => {
   switch (storageStore.status) {
     case 'connected':
       return t('settings.folderSync.connectedTo', {
-        folder: storageStore.folderName ?? SYNC_FILENAME,
+        folder: storageStore.folderName ?? '',
+        file: SYNC_FILENAME,
       });
     case 'needs-permission':
       return t('settings.folderSync.needsPermission', {
@@ -378,6 +379,19 @@ async function handleImportFile(event: Event): Promise<void> {
                     ? t('settings.folderSync.change')
                     : t('settings.folderSync.choose')
                 }}
+              </button>
+
+              <button
+                v-if="
+                  storageStore.status === 'connected' || storageStore.status === 'needs-permission'
+                "
+                id="show-folder-button"
+                type="button"
+                class="zen-button"
+                data-testid="show-folder-button"
+                @click="zenStore.revealLocalFolder()"
+              >
+                {{ t('settings.folderSync.showFolder') }}
               </button>
 
               <button

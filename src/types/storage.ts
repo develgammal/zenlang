@@ -29,5 +29,15 @@ export interface WindowWithDirectoryPicker extends Window {
   showDirectoryPicker?: (options?: {
     id?: string;
     mode?: 'read' | 'readwrite';
+    startIn?: ExtendedFileSystemDirectoryHandle | string;
   }) => Promise<ExtendedFileSystemDirectoryHandle>;
+  showOpenFilePicker?: (options?: {
+    id?: string;
+    multiple?: boolean;
+    startIn?: ExtendedFileSystemDirectoryHandle | string;
+    types?: Array<{
+      description?: string;
+      accept: Record<string, string[]>;
+    }>;
+  }) => Promise<FileSystemFileHandle[]>;
 }
