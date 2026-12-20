@@ -32,6 +32,7 @@
     "rememberedAria": "Mark as remembered (Right Arrow or Space)",
     "rememberedAriaTouch": "Mark as remembered (Swipe Right or Tap)",
     "timerLabel": "Time remaining before next word",
+    "maskedTimerAria": "Time spent on hidden side",
     "emptyCatalog": "No vocabulary available."
   },
   "settings": {

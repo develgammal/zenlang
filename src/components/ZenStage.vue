@@ -2,6 +2,7 @@
 import { computed, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useEncodeTimer } from '@/composables/useEncodeTimer';
+import { useMaskedTimer } from '@/composables/useMaskedTimer';
 import { useSwipeStream } from '@/composables/useSwipeStream';
 import { useTouchDevice } from '@/composables/useTouchDevice';
 import { useSettingsStore } from '@/stores/useSettingsStore';
@@ -20,6 +21,11 @@ const { remainingRatio } = useEncodeTimer({
   encodeCycleId: toRef(zenStore, 'encodeCycleId'),
   durationSeconds,
   onComplete: () => zenStore.enterMasked(),
+});
+
+const { formattedElapsed: maskedElapsedText } = useMaskedTimer({
+  streamState: toRef(zenStore, 'streamState'),
+  encodeCycleId: toRef(zenStore, 'encodeCycleId'),
 });
 
 const isIdle = computed<boolean>(() => zenStore.streamState === 'IDLE');
@@ -140,6 +146,30 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
           @touchcancel="onTouchCancel"
         >
           <TimerLine :remaining-ratio="remainingRatio" :visible="isEncode" />
+
+          <span
+            class="masked-timer"
+            :class="{ 'is-faded-out': !isMasked }"
+            :aria-hidden="!isMasked"
+            :aria-label="t('stage.maskedTimerAria')"
+            data-testid="masked-elapsed-timer"
+          >
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9.5" />
+              <polyline points="12 7 12 12 15.5 14" />
+            </svg>
+            <span>{{ maskedElapsedText }}</span>
+          </span>
 
           <div class="card-inner" :class="{ 'card-inner--masked': isMasked }">
             <!-- Spanish Word + Discrete Speaker -->
@@ -635,6 +665,23 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
 
 .zen-card--touch {
   touch-action: none;
+}
+
+.masked-timer {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--color-text-secondary);
+  opacity: 0.68;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity var(--transition-fade);
 }
 
 .zen-card--interactive:hover {
