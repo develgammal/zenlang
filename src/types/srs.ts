@@ -1,6 +1,6 @@
 export type StreamState = 'IDLE' | 'ENCODE' | 'MASKED' | 'REVEAL';
 
-export type ReviewGrade = 'remembered' | 'forgot';
+export type ReviewGrade = 'remembered' | 'forgot' | 'known';
 
 export interface CardStateDTO {
   id: string;

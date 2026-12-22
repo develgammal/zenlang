@@ -59,14 +59,16 @@ flowchart LR
   Hygiene -- No --> Queue
   ResetLapse --> Queue
 
-  Queue["selectNextCard()"] --> P1{"lapsedToday & cardsSinceLapse >= 3?"}
+  Queue["selectNextCard()"] --> P1{"lapsedToday & cardsSinceLapse >= 5?"}
   P1 -- Yes --> ServeRelearn["Serve oldest relearning card"]
-  P1 -- No --> Brake{"dueCount > 12 OR unstableCount >= 20?"}
-  Brake -- Yes --> ServeDueBrake["Serve 100% due reviews (ascending relative overdueness)"]
-  Brake -- No --> Interleave{"Due reviews available & reviewStreakInCycle < 3?"}
+  P1 -- No --> Interleave{"Due reviews available & reviewStreak < gradedRatio(due, fragile)?"}
   Interleave -- Yes --> ServeDue["Serve due review (ascending relative overdueness)"]
   Interleave -- No --> ServeNew["Serve next unseen word (ascending frequency rank)"]
 ```
+
+- **Desirable-difficulty intervals**: `[2, 7, 20, 52, 130]` days (then `×2.5`, capped at `365`) with `±12%` dispersion fuzzing (`≥ 2` days) and a `1`-day post-sleep consolidation check reserved for lapsed words.
+- **Prior-knowledge fast-track**: Marking an unseen word `known` during `ENCODE` jumps straight to Stage 3 (`20` days); marking a due review `known` applies a `1.4×` easy bonus.
+- **Graded interleaving**: `1:1` (50% fresh) under normal load, tapering smoothly to `2:1`, `3:1`, and `6:1` under heavier due/fragile backlogs without ever hitting a `0%` new-word wall.
 
 ## Persistence & Local Folder Auto-Save Flow
 

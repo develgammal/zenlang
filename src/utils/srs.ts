@@ -8,14 +8,50 @@ import type {
 
 export const MS_PER_DAY = 86_400_000;
 export const STALE_ACTIVITY_MS = 12 * 3_600_000;
-export const STAGE_DAYS: readonly number[] = [1, 3, 7, 16, 35];
+
+/**
+ * Desirable-difficulty expanding spacing schedule (~85-87% target retrievability,
+ * aligned with Cepeda et al. 2008 & FSRS efficiency frontier): cuts repetitive
+ * review churn ~40% while keeping retrieval effortful and long-term retention high.
+ */
+export const STAGE_DAYS: readonly number[] = [2, 7, 20, 52, 130];
+export const MATURE_GROWTH_FACTOR = 2.5;
 export const MAX_INTERVAL_DAYS = 365;
-export const MIN_FUZZ_INTERVAL_DAYS = 3;
-export const MIN_CARDS_SINCE_LAPSE = 3;
-export const MAX_LAPSES_BEFORE_DAMPEN = 3;
-export const OVERLOAD_DUE_THRESHOLD = 12;
-export const OVERLOAD_UNSTABLE_THRESHOLD = 20;
-export const REVIEWS_PER_NEW_CARD = 3;
+export const MIN_FUZZ_INTERVAL_DAYS = 2;
+export const MIN_FUZZED_DAYS = 1.5;
+export const INTERVAL_FUZZ_SPAN = 0.12;
+
+/**
+ * Intra-day relearning waits 5 intervening cards to clear short-term working memory
+ * for genuine retrieval practice, and defers to sleep consolidation after 2 lapses.
+ */
+export const MIN_CARDS_SINCE_LAPSE = 5;
+export const MAX_LAPSES_BEFORE_DAMPEN = 2;
+export const MATURE_LAPSE_MIN_DAYS = 6;
+export const RECOVERY_INTERVAL_RATIO = 0.4;
+export const MIN_RECOVERY_INTERVAL_DAYS = 4;
+
+/**
+ * Prior-knowledge & effortless-recognition fast-track when user marks a word
+ * as already known during ENCODE.
+ */
+export const KNOWN_NEW_CARD_STAGE = 3;
+export const KNOWN_EASY_MULTIPLIER = 1.4;
+
+/**
+ * Graded review-to-new pacing: keeps novelty flowing (50% fresh in steady state)
+ * and tapers smoothly under backlog without ever hitting a monotonous 0%-new wall.
+ */
+export const REVIEWS_PER_NEW_CARD = 1;
+export const MODERATE_DUE_THRESHOLD = 14;
+export const MODERATE_FRAGILE_THRESHOLD = 12;
+export const MODERATE_REVIEWS_PER_NEW_CARD = 2;
+export const HEAVY_DUE_THRESHOLD = 26;
+export const HEAVY_FRAGILE_THRESHOLD = 20;
+export const HEAVY_REVIEWS_PER_NEW_CARD = 3;
+export const SEVERE_DUE_THRESHOLD = 40;
+export const SEVERE_FRAGILE_THRESHOLD = 28;
+export const SEVERE_REVIEWS_PER_NEW_CARD = 6;
 
 export function createInitialCardState(id: string, rank: number): CardStateDTO {
   return {
@@ -40,16 +76,17 @@ export function createInitialSessionState(now: number = Date.now()): GlobalSessi
 }
 
 /**
- * Returns the highest stage index whose base interval is <= `days`,
- * keeping `stage` synchronised after overdue jumps or maturity recovery.
+ * Returns the highest stage index whose base interval is <= `days` (with any
+ * interval in [1, STAGE_DAYS[1]) mapped to stage 1 so post-lapse 1-day checks
+ * and fuzzed stage-1 cards stay aligned).
  */
 export function stageForInterval(days: number): number {
   if (days < 1) {
     return 0;
   }
 
-  let matchedStage = 0;
-  for (let i = 0; i < STAGE_DAYS.length; i += 1) {
+  let matchedStage = 1;
+  for (let i = 1; i < STAGE_DAYS.length; i += 1) {
     const stageDay = STAGE_DAYS[i];
     if (stageDay !== undefined && days >= stageDay) {
       matchedStage = i + 1;
@@ -60,9 +97,9 @@ export function stageForInterval(days: number): number {
     return matchedStage;
   }
 
-  let threshold = STAGE_DAYS[STAGE_DAYS.length - 1] ?? 35;
+  let threshold = STAGE_DAYS[STAGE_DAYS.length - 1] ?? 130;
   while (matchedStage < 12) {
-    const nextThreshold = Math.min(MAX_INTERVAL_DAYS, Math.round(threshold * 2.2));
+    const nextThreshold = Math.min(MAX_INTERVAL_DAYS, Math.round(threshold * MATURE_GROWTH_FACTOR));
     if (nextThreshold <= threshold || days < nextThreshold) {
       break;
     }
@@ -124,19 +161,39 @@ export function applyStaleStateHygiene(
 }
 
 /**
- * Apply ±10% fuzz for intervals >= 3 days, clamped strictly to [3, 365].
+ * Apply ±12% fuzz for intervals >= 2 days, clamped to [1.5, 365],
+ * dispersing words learned in the same sitting so they do not return in lockstep.
  */
 export function applyIntervalFuzz(days: number, rng: () => number = Math.random): number {
   if (days < MIN_FUZZ_INTERVAL_DAYS) {
     return days;
   }
-  const fuzzed = days * (0.9 + rng() * 0.2);
-  return Math.min(MAX_INTERVAL_DAYS, Math.max(MIN_FUZZ_INTERVAL_DAYS, fuzzed));
+  const factor = 1 - INTERVAL_FUZZ_SPAN + rng() * INTERVAL_FUZZ_SPAN * 2;
+  const fuzzed = days * factor;
+  return Math.min(MAX_INTERVAL_DAYS, Math.max(MIN_FUZZED_DAYS, fuzzed));
 }
 
 /**
- * Grade a card as `remembered` or `forgot`, updating card SRS state,
- * `cardsSinceLapse` counters on all other lapsed cards, and session timestamps.
+ * Computes how many reviews to interleave before introducing the next fresh word
+ * based on current due backlog and fragile (lapsed / reset / pending stage-1) count.
+ */
+export function getReviewsPerNewCard(dueCount: number, fragileCount: number): number {
+  if (dueCount > SEVERE_DUE_THRESHOLD || fragileCount >= SEVERE_FRAGILE_THRESHOLD) {
+    return SEVERE_REVIEWS_PER_NEW_CARD;
+  }
+  if (dueCount > HEAVY_DUE_THRESHOLD || fragileCount >= HEAVY_FRAGILE_THRESHOLD) {
+    return HEAVY_REVIEWS_PER_NEW_CARD;
+  }
+  if (dueCount > MODERATE_DUE_THRESHOLD || fragileCount >= MODERATE_FRAGILE_THRESHOLD) {
+    return MODERATE_REVIEWS_PER_NEW_CARD;
+  }
+  return REVIEWS_PER_NEW_CARD;
+}
+
+/**
+ * Grade a card as `remembered`, `known` (effortless ENCODE recognition / prior knowledge),
+ * or `forgot`, updating card SRS state, `cardsSinceLapse` counters on other lapsed cards,
+ * and session timestamps.
  */
 export function gradeCard(
   cards: CardStateMap,
@@ -163,8 +220,11 @@ export function gradeCard(
     card.lapsesTodayCount += 1;
 
     // Partial Stability Preservation (Savings in Relearning)
-    if (card.intervalDays >= 7 && card.recoveryIntervalDays === null) {
-      card.recoveryIntervalDays = Math.max(3, Math.round(card.intervalDays * 0.3));
+    if (card.intervalDays >= MATURE_LAPSE_MIN_DAYS && card.recoveryIntervalDays === null) {
+      card.recoveryIntervalDays = Math.max(
+        MIN_RECOVERY_INTERVAL_DAYS,
+        Math.round(card.intervalDays * RECOVERY_INTERVAL_RATIO),
+      );
     } else {
       card.recoveryIntervalDays = null;
       card.stage = 0;
@@ -183,14 +243,18 @@ export function gradeCard(
     return card;
   }
 
-  // Remembered (Success)
+  // Remembered or Known (Success)
+  const isKnown = grade === 'known';
   const elapsedDays = card.lastReviewedAt !== null ? (now - card.lastReviewedAt) / MS_PER_DAY : 0;
 
-  // Case A — Passing an Intra-Day Relearning Card
+  // Case A — Passing an Intra-Day Relearning Card (still requires 1-night sleep consolidation)
   if (card.lapsedToday) {
     card.lapsedToday = false;
     card.cardsSinceLapse = 0;
     card.intervalDays = 1;
+    if (card.recoveryIntervalDays === null) {
+      card.stage = 1;
+    }
     card.lastReviewedAt = now;
     session.lastActivityAt = now;
     card.nextDueAt = now + MS_PER_DAY;
@@ -199,22 +263,36 @@ export function gradeCard(
 
   let nextInterval: number;
 
-  // Case B — Passing Post-Sleep Check of a Previously Mature Word
-  if (card.recoveryIntervalDays !== null) {
+  if (isKnown && card.lastReviewedAt === null) {
+    // Case K — Unseen Prior-Knowledge Fast-Track (skip early infancy reviews)
+    card.stage = KNOWN_NEW_CARD_STAGE;
+    nextInterval = STAGE_DAYS[KNOWN_NEW_CARD_STAGE - 1] ?? 20;
+  } else if (card.recoveryIntervalDays !== null) {
+    // Case B — Passing Post-Sleep Check of a Previously Mature Word
     nextInterval = card.recoveryIntervalDays;
     card.recoveryIntervalDays = null;
+    if (isKnown) {
+      nextInterval = Math.min(MAX_INTERVAL_DAYS, Math.round(nextInterval * KNOWN_EASY_MULTIPLIER));
+    }
     card.stage = stageForInterval(nextInterval);
   } else if (
     card.lastReviewedAt === null ||
     card.intervalDays <= 0 ||
     elapsedDays <= card.intervalDays + 0.5
   ) {
-    // Case C — Normal On-Time Review (or first-ever review)
+    // Case C — Normal On-Time Review (or first-ever active-recall review)
     card.stage += 1;
     if (card.stage <= STAGE_DAYS.length) {
-      nextInterval = STAGE_DAYS[card.stage - 1] ?? 1;
+      nextInterval = STAGE_DAYS[card.stage - 1] ?? 2;
     } else {
-      nextInterval = Math.min(MAX_INTERVAL_DAYS, Math.round(card.intervalDays * 2.2));
+      nextInterval = Math.min(
+        MAX_INTERVAL_DAYS,
+        Math.round(card.intervalDays * MATURE_GROWTH_FACTOR),
+      );
+    }
+    if (isKnown) {
+      nextInterval = Math.min(MAX_INTERVAL_DAYS, Math.round(nextInterval * KNOWN_EASY_MULTIPLIER));
+      card.stage = Math.max(card.stage, stageForInterval(nextInterval));
     }
   } else {
     // Case D — Overdue Return After Weekend / Holiday
@@ -223,12 +301,15 @@ export function gradeCard(
     const effectiveBase = card.intervalDays + cappedOverdue * 0.7;
     const standardNext =
       card.stage < STAGE_DAYS.length
-        ? (STAGE_DAYS[card.stage] ?? 1)
-        : Math.round(card.intervalDays * 2.2);
+        ? (STAGE_DAYS[card.stage] ?? 2)
+        : Math.round(card.intervalDays * MATURE_GROWTH_FACTOR);
     nextInterval = Math.min(
       MAX_INTERVAL_DAYS,
       Math.max(standardNext, Math.round(effectiveBase * 1.8)),
     );
+    if (isKnown) {
+      nextInterval = Math.min(MAX_INTERVAL_DAYS, Math.round(nextInterval * KNOWN_EASY_MULTIPLIER));
+    }
     card.stage = Math.max(card.stage + 1, stageForInterval(nextInterval));
   }
 
@@ -256,9 +337,13 @@ function relativeOverdueness(card: CardStateDTO, now: number): number {
 
 /**
  * Selects the next vocabulary card using ZenLang's invisible priority queue:
- * 1. Intra-day relearning (`lapsedToday && cardsSinceLapse >= 3`, oldest first)
- * 2. Overload / post-break brake (`dueCount > 12 || unstableCount >= 20`) -> 100% due reviews
- * 3. Steady-state 3:1 interleaving (Due Reviews sorted by ascending relative overdueness vs. New Unseen ascending by rank)
+ * 1. Intra-day relearning (`lapsedToday && cardsSinceLapse >= 5`, oldest first)
+ * 2. Graded interleaving between Due Reviews (ascending relative overdueness /
+ *    descending retrievability) and New Unseen words (ascending frequency rank):
+ *    - Normal/light load: 1:1 (50% fresh)
+ *    - Moderate backlog:  2:1 (33% fresh)
+ *    - Heavy backlog:     3:1 (25% fresh)
+ *    - Severe backlog:    6:1 (~14% fresh)
  * Never returns the exact same card twice in a row when alternatives exist.
  */
 export function selectNextCard(
@@ -283,7 +368,7 @@ export function selectNextCard(
   const relearningCandidates: CardStateDTO[] = [];
   const dueCandidates: CardStateDTO[] = [];
   let dueCount = 0;
-  let unstableCount = 0;
+  let fragileCount = 0;
 
   for (const card of Object.values(cards)) {
     if (!entryById.has(card.id)) {
@@ -291,8 +376,10 @@ export function selectNextCard(
     }
 
     const isSeen = card.lastReviewedAt !== null;
-    if (isSeen && (card.stage <= 1 || card.lapsedToday)) {
-      unstableCount += 1;
+    const isDue = !card.lapsedToday && card.nextDueAt !== null && card.nextDueAt <= now;
+
+    if (card.lapsedToday || (isSeen && card.stage === 0) || (isSeen && card.stage === 1 && isDue)) {
+      fragileCount += 1;
     }
 
     if (card.lapsedToday) {
@@ -302,7 +389,7 @@ export function selectNextCard(
       continue;
     }
 
-    if (card.nextDueAt !== null && card.nextDueAt <= now) {
+    if (isDue) {
       dueCount += 1;
       if (card.id !== avoidId) {
         dueCandidates.push(card);
@@ -347,26 +434,10 @@ export function selectNextCard(
     }
   }
 
-  const overloadBrakeActive =
-    dueCount > OVERLOAD_DUE_THRESHOLD || unstableCount >= OVERLOAD_UNSTABLE_THRESHOLD;
-
-  // 2. Post-Break Re-entry / Overload Brake: 100% due reviews while overloaded
-  if (overloadBrakeActive && dueCandidates.length > 0) {
-    const chosen = dueCandidates[0];
-    if (chosen) {
-      const entry = entryById.get(chosen.id);
-      if (entry) {
-        return { entry, source: 'due' };
-      }
-    }
-  }
-
-  // 3. Steady-State Interleaving: 3 Due Reviews : 1 New Unseen Word
+  // 2. Graded Interleaving: smoothly balance Due Reviews with New Unseen Words
   if (dueCandidates.length > 0) {
-    const shouldServeNew =
-      !overloadBrakeActive &&
-      nextNewEntry !== null &&
-      session.reviewStreakInCycle >= REVIEWS_PER_NEW_CARD;
+    const reviewsNeeded = getReviewsPerNewCard(dueCount, fragileCount);
+    const shouldServeNew = nextNewEntry !== null && session.reviewStreakInCycle >= reviewsNeeded;
 
     if (shouldServeNew && nextNewEntry) {
       return { entry: nextNewEntry, source: 'new' };

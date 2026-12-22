@@ -245,7 +245,7 @@ export const useZenStore = defineStore('zen', () => {
 
     gradeCard(cards.value, session.value, gradedEntry, grade, now);
 
-    if (source === 'due') {
+    if (source === 'due' || source === 'relearning') {
       session.value.reviewStreakInCycle += 1;
     } else if (source === 'new') {
       session.value.reviewStreakInCycle = 0;
@@ -255,7 +255,7 @@ export const useZenStore = defineStore('zen', () => {
     persistNow();
 
     if (settingsStore.settings.vocalMode) {
-      playZenTone(grade === 'remembered' ? 'next' : 'forgot');
+      playZenTone(grade === 'forgot' ? 'forgot' : 'next');
     }
 
     loadNextEncodeCard(now);
@@ -266,7 +266,7 @@ export const useZenStore = defineStore('zen', () => {
       return false;
     }
 
-    commitGradeAndAdvance('remembered', now);
+    commitGradeAndAdvance('known', now);
     return true;
   }
 

@@ -9,7 +9,7 @@ Inspired by **wabi-sabi** and Japanese hinoki wood & washi paper minimalism: gen
 - **Strict 4-State Stream**: `IDLE` → `ENCODE` (default 30s, 2px shrinking wood-tone line) → `MASKED` (indefinite calm wait) → `REVEAL` (350ms input debounce to prevent accidental double-tap grading).
 - **Web Speech Pronunciation**: Vocal Mode auto-plays Spanish (`es-ES` / `es-MX`) on encode and reveal; Silent Mode stays quiet; clicking the speaker icon always plays on demand.
 - **Two Tactile Themes**: *Washi & Hinoki* (light default) and *Sumi & Charred Cedar* (dark).
-- **Psychologically Grounded SRS**: Invisible priority queue with weekend/holiday overdue spacing bonuses, partial stability preservation (`recoveryIntervalDays`), stubborn-word dampening, silent overload brake, and 3:1 review-to-new interleaving.
+- **Psychologically Grounded SRS**: Invisible priority queue with desirable-difficulty expanding intervals (`2 → 7 → 20 → 52 → 130` days), prior-knowledge fast-tracking during `ENCODE`, weekend/holiday overdue spacing bonuses, partial stability preservation (`recoveryIntervalDays`), 2-lapse stubborn-word dampening, and graded review-to-new interleaving (`1:1` in steady state, tapering smoothly under backlog without a `0%` new-word wall).
 - **Local Folder Auto-Save**: Persists progress, settings, and custom words to `zenlang-data.json` via the File System Access API (with IndexedDB handle recovery) plus automatic `localStorage` mirroring and manual JSON Export/Import fallback.
 - **5,000-Word Frequency Dataset**: Built from open-source `doozan/spanish_data` (lemmatised frequency rankings, Wiktionary glosses + noun gender articles, and Tatoeba sentence pairs).
 

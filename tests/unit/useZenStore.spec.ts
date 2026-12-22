@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { REVEAL_INPUT_DEBOUNCE_MS, useZenStore } from '@/stores/useZenStore';
+import { KNOWN_NEW_CARD_STAGE } from '@/utils/srs';
 
 describe('useZenStore', () => {
   const speakSpy = vi.fn();
@@ -88,7 +89,7 @@ describe('useZenStore', () => {
     expect(speakSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('marks word as remembered and advances with autoplay when skipping during ENCODE', () => {
+  it('fast-tracks unseen word as known and advances with autoplay when skipping during ENCODE', () => {
     const zen = useZenStore();
     const baseNow = 1_700_000_000_000;
 
@@ -101,11 +102,12 @@ describe('useZenStore', () => {
     expect(zen.markKnownDuringEncode(baseNow + 100)).toBe(false);
     expect(zen.currentCard?.id).toBe(firstId);
 
-    // After debounce window, Space marks remembered and advances to next word in ENCODE with autoplay
+    // After debounce window, Right Arrow fast-tracks prior-knowledge word and advances in ENCODE
     expect(zen.markKnownDuringEncode(baseNow + REVEAL_INPUT_DEBOUNCE_MS + 10)).toBe(true);
     expect(zen.streamState).toBe('ENCODE');
     expect(zen.currentCard?.id).not.toBe(firstId);
-    expect(firstId && zen.cards[firstId]?.stage).toBe(1);
+    expect(firstId && zen.cards[firstId]?.stage).toBe(KNOWN_NEW_CARD_STAGE);
+    expect(firstId && (zen.cards[firstId]?.intervalDays ?? 0)).toBeGreaterThanOrEqual(17);
     expect(speakSpy).toHaveBeenCalledTimes(2);
   });
 
