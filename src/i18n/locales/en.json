@@ -33,6 +33,10 @@
     "rememberedAriaTouch": "Mark as remembered (Swipe Right or Tap)",
     "timerLabel": "Time remaining before next word",
     "maskedTimerAria": "Time spent on hidden side",
+    "dailyProgress": {
+      "newLabel": "new",
+      "aria": "Today: {total} total, {percent}% new ({newCount} new, {reviewedCount} reviewed)"
+    },
     "emptyCatalog": "No vocabulary available."
   },
   "settings": {

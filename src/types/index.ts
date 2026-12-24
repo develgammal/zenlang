@@ -2,6 +2,7 @@ export type { CustomWordInputDTO, CustomWordParseResult, VocabEntryDTO } from '.
 export type {
   CardStateDTO,
   CardStateMap,
+  DailyProgressDTO,
   GlobalSessionStateDTO,
   ReviewGrade,
   SrsSnapshotDTO,

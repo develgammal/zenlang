@@ -15,9 +15,16 @@ export interface CardStateDTO {
   lapsesTodayCount: number;
 }
 
+export interface DailyProgressDTO {
+  dateKey: string;
+  newCount: number;
+  reviewedCount: number;
+}
+
 export interface GlobalSessionStateDTO {
   lastActivityAt: number;
   reviewStreakInCycle: number;
+  dailyProgress?: DailyProgressDTO;
 }
 
 export interface CardStateMap {

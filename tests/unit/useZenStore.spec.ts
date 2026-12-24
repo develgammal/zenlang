@@ -229,4 +229,74 @@ describe('useZenStore', () => {
     expect(freshStore.customWords).toHaveLength(1);
     expect(freshStore.customWords[0]?.es).toBe('el sosiego');
   });
+
+  it('tracks daily total, new, reviewed counts, and new percentage and resets on a new calendar day', () => {
+    const zen = useZenStore();
+    const day1 = new Date(2026, 4, 15, 10, 0, 0).getTime();
+    const day2 = new Date(2026, 4, 16, 8, 0, 0).getTime();
+
+    zen.startStream(day1);
+    expect(zen.dailyProgress).toEqual({
+      total: 0,
+      newCount: 0,
+      reviewedCount: 0,
+      newPercent: 0,
+    });
+
+    // Grade first unseen word via known -> new = 1, total = 1 (100% new)
+    expect(zen.markKnownDuringEncode(day1 + REVEAL_INPUT_DEBOUNCE_MS + 10)).toBe(true);
+    expect(zen.dailyProgress).toEqual({
+      total: 1,
+      newCount: 1,
+      reviewedCount: 0,
+      newPercent: 100,
+    });
+
+    // Grade second unseen word via REVEAL -> new = 2, total = 2 (100% new)
+    zen.enterMasked();
+    zen.enterReveal(day1 + 30_000);
+    expect(zen.gradeCurrentCard('remembered', day1 + 30_000 + REVEAL_INPUT_DEBOUNCE_MS + 10)).toBe(
+      true,
+    );
+    expect(zen.dailyProgress).toEqual({
+      total: 2,
+      newCount: 2,
+      reviewedCount: 0,
+      newPercent: 100,
+    });
+
+    // Seed next card as previously seen and due -> grading it increments reviewedCount (67% new)
+    const nextCard = zen.currentCard;
+    expect(nextCard).not.toBeNull();
+    if (nextCard) {
+      zen.cards[nextCard.id] = {
+        id: nextCard.id,
+        rank: nextCard.rank,
+        stage: 1,
+        intervalDays: 2,
+        recoveryIntervalDays: null,
+        lastReviewedAt: day1 - 2 * 86_400_000,
+        nextDueAt: day1,
+        lapsedToday: false,
+        cardsSinceLapse: 0,
+        lapsesTodayCount: 0,
+      };
+    }
+    expect(zen.markKnownDuringEncode(day1 + 60_000)).toBe(true);
+    expect(zen.dailyProgress).toEqual({
+      total: 3,
+      newCount: 2,
+      reviewedCount: 1,
+      newPercent: 67,
+    });
+
+    // Wake hygiene on the next calendar day resets all counters cleanly to 0
+    zen.runWakeHygiene(day2);
+    expect(zen.dailyProgress).toEqual({
+      total: 0,
+      newCount: 0,
+      reviewedCount: 0,
+      newPercent: 0,
+    });
+  });
 });

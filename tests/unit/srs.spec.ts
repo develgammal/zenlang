@@ -12,6 +12,7 @@ import {
   selectNextCard,
   STAGE_DAYS,
   stageForInterval,
+  toLocalDateKey,
 } from '@/utils/srs';
 
 function makeVocab(count: number): VocabEntryDTO[] {
@@ -545,6 +546,58 @@ describe('SRS Scheduler', () => {
 
       const selection = selectNextCard(vocab, cards, session, 'es-0001', now);
       expect(selection?.entry.id).toBe('es-0002');
+    });
+  });
+
+  describe('Daily progress tracking & midnight reset', () => {
+    it('counts first-time words as new, previously-seen words as reviewed, and resets on a new local day', () => {
+      const [word1, word2] = makeVocab(2);
+      const day1 = new Date(2026, 4, 15, 14, 0, 0).getTime();
+      const day2 = new Date(2026, 4, 16, 9, 0, 0).getTime();
+      const cards: CardStateMap = {
+        // word2 was already seen before today
+        [word2!.id]: {
+          ...createInitialCardState(word2!.id, word2!.rank),
+          stage: 1,
+          intervalDays: 2,
+          lastReviewedAt: day1 - 2 * MS_PER_DAY,
+          nextDueAt: day1,
+        },
+      };
+      const session = createInitialSessionState(day1);
+
+      // First-time word -> newCount = 1
+      gradeCard(cards, session, word1!, 'remembered', day1, neutralRng);
+      expect(session.dailyProgress).toEqual({
+        dateKey: toLocalDateKey(day1),
+        newCount: 1,
+        reviewedCount: 0,
+      });
+
+      // Previously seen word -> reviewedCount = 1
+      gradeCard(cards, session, word2!, 'remembered', day1 + 60_000, neutralRng);
+      expect(session.dailyProgress).toEqual({
+        dateKey: toLocalDateKey(day1),
+        newCount: 1,
+        reviewedCount: 1,
+      });
+
+      // Stale-state hygiene on the next calendar day resets daily counts to 0
+      const changed = applyStaleStateHygiene(cards, session, day2);
+      expect(changed).toBe(true);
+      expect(session.dailyProgress).toEqual({
+        dateKey: toLocalDateKey(day2),
+        newCount: 0,
+        reviewedCount: 0,
+      });
+
+      // Grading word1 again on day2 (now previously seen) counts as reviewed for day2
+      gradeCard(cards, session, word1!, 'remembered', day2 + 60_000, neutralRng);
+      expect(session.dailyProgress).toEqual({
+        dateKey: toLocalDateKey(day2),
+        newCount: 0,
+        reviewedCount: 1,
+      });
     });
   });
 });

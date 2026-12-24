@@ -20,6 +20,7 @@ import {
   createInitialSessionState,
   gradeCard,
   selectNextCard,
+  syncDailyProgressDate,
   type SelectionSource,
 } from '@/utils/srs';
 import { loadFromLocalStorage } from '@/utils/storage';
@@ -77,12 +78,36 @@ export const useZenStore = defineStore('zen', () => {
 
   const catalog = computed<readonly VocabEntryDTO[]>(() => [...customWords.value, ...builtInVocab]);
 
+  const dailyProgress = computed<{
+    total: number;
+    newCount: number;
+    reviewedCount: number;
+    newPercent: number;
+  }>(() => {
+    const progress = session.value.dailyProgress;
+    const newCount = progress?.newCount ?? 0;
+    const reviewedCount = progress?.reviewedCount ?? 0;
+    const total = newCount + reviewedCount;
+    const newPercent = total > 0 ? Math.round((newCount / total) * 100) : 0;
+    return {
+      total,
+      newCount,
+      reviewedCount,
+      newPercent,
+    };
+  });
+
   function buildSnapshot(): PersistedDataDTO {
     return {
       version: 1,
       updatedAt: Date.now(),
       settings: { ...settingsStore.settings },
-      session: { ...session.value },
+      session: {
+        ...session.value,
+        ...(session.value.dailyProgress
+          ? { dailyProgress: { ...session.value.dailyProgress } }
+          : {}),
+      },
       cards: cards.value,
       customWords: customWords.value,
     };
@@ -112,15 +137,18 @@ export const useZenStore = defineStore('zen', () => {
       applyHydratedData(diskData);
     }
 
-    const sanitized = applyStaleStateHygiene(cards.value, session.value, Date.now());
-    if (sanitized) {
+    const now = Date.now();
+    const sanitized = applyStaleStateHygiene(cards.value, session.value, now);
+    const syncedDaily = syncDailyProgressDate(session.value, now);
+    if (sanitized || syncedDaily) {
       persistNow();
     }
   }
 
   function runWakeHygiene(now: number = Date.now()): void {
     const sanitized = applyStaleStateHygiene(cards.value, session.value, now);
-    if (sanitized) {
+    const syncedDaily = syncDailyProgressDate(session.value, now);
+    if (sanitized || syncedDaily) {
       persistNow();
     }
   }
@@ -526,6 +554,7 @@ export const useZenStore = defineStore('zen', () => {
     revealEnteredAt,
     encodeCycleId,
     catalog,
+    dailyProgress,
     hydrate,
     runWakeHygiene,
     speakCurrentWord,

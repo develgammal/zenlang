@@ -467,6 +467,51 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             </template>
             <span>{{ t('stage.maskedHintSuffix') }}</span>
           </p>
+
+          <div
+            class="daily-progress"
+            role="status"
+            :aria-label="
+              t('stage.dailyProgress.aria', {
+                total: zenStore.dailyProgress.total,
+                percent: zenStore.dailyProgress.newPercent,
+                newCount: zenStore.dailyProgress.newCount,
+                reviewedCount: zenStore.dailyProgress.reviewedCount,
+              })
+            "
+            data-testid="daily-progress-widget"
+          >
+            <span class="daily-progress-total" data-testid="daily-total-count">
+              {{ zenStore.dailyProgress.total }}
+            </span>
+
+            <svg
+              class="daily-progress-pie"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              data-testid="daily-progress-pie"
+            >
+              <circle class="daily-progress-pie-track" cx="12" cy="12" r="10" />
+              <circle
+                v-if="zenStore.dailyProgress.newPercent > 0"
+                class="daily-progress-pie-slice"
+                cx="12"
+                cy="12"
+                r="5"
+                pathLength="100"
+                :stroke-dasharray="`${zenStore.dailyProgress.newPercent} 100`"
+                transform="rotate(-90 12 12)"
+              />
+              <circle class="daily-progress-pie-ring" cx="12" cy="12" r="10" />
+            </svg>
+
+            <span class="daily-progress-percent" data-testid="daily-new-percent">
+              {{ zenStore.dailyProgress.newPercent }}%
+              <span class="daily-progress-new-label">{{ t('stage.dailyProgress.newLabel') }}</span>
+            </span>
+          </div>
         </div>
 
         <!-- REVEAL Grading Controls (Strictly hidden outside REVEAL via opacity fade) -->
@@ -647,7 +692,7 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
   position: relative;
   width: 100%;
   min-height: clamp(20rem, 48dvh, 26rem);
-  padding: var(--space-7) var(--space-5) var(--space-6);
+  padding: var(--space-7) var(--space-5) var(--space-7);
   border-radius: var(--radius-md);
   border: 1px solid var(--color-hairline);
   background-color: var(--color-surface);
@@ -822,6 +867,60 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
   transition: opacity var(--transition-fade);
 }
 
+.daily-progress {
+  position: absolute;
+  bottom: var(--space-3);
+  left: var(--space-4);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--color-text-secondary);
+  opacity: 0.72;
+  pointer-events: none;
+  user-select: none;
+}
+
+.daily-progress-total {
+  font-weight: 600;
+  color: var(--color-text-primary);
+  opacity: 0.85;
+}
+
+.daily-progress-pie {
+  display: block;
+}
+
+.daily-progress-pie-track {
+  fill: var(--color-timer-track);
+}
+
+.daily-progress-pie-slice {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 10;
+  transition: stroke-dasharray var(--transition-fade);
+}
+
+.daily-progress-pie-ring {
+  fill: none;
+  stroke: var(--color-hairline);
+  stroke-width: 1;
+}
+
+.daily-progress-percent {
+  color: var(--color-text-secondary);
+}
+
+.daily-progress-new-label {
+  color: var(--color-accent);
+}
+
 .keycap {
   display: inline-flex;
   align-items: center;
@@ -964,7 +1063,7 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
 
 @media (min-width: 640px) {
   .zen-card {
-    padding: var(--space-8) var(--space-7) var(--space-7);
+    padding: var(--space-8) var(--space-7) var(--space-8);
   }
 }
 </style>

@@ -3,6 +3,7 @@ import type {
   CardStateMap,
   CustomWordInputDTO,
   CustomWordParseResult,
+  DailyProgressDTO,
   EncodeDurationSeconds,
   GlobalSessionStateDTO,
   PersistedDataDTO,
@@ -14,6 +15,7 @@ import type {
 
 const VALID_DURATIONS: readonly EncodeDurationSeconds[] = [10, 15, 30, 45, 60];
 const VALID_SPEECH_RATES: readonly SpeechRateOption[] = [0.5, 0.7, 1.0];
+const LOCAL_DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function createDefaultSettings(): UserSettingsDTO {
   return {
@@ -99,6 +101,25 @@ function parseSettings(raw: unknown): UserSettingsDTO {
   };
 }
 
+function parseDailyProgress(raw: unknown): DailyProgressDTO | undefined {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+  if (
+    typeof raw.dateKey !== 'string' ||
+    !LOCAL_DATE_KEY_RE.test(raw.dateKey) ||
+    !isFiniteNumber(raw.newCount) ||
+    !isFiniteNumber(raw.reviewedCount)
+  ) {
+    return undefined;
+  }
+  return {
+    dateKey: raw.dateKey,
+    newCount: Math.max(0, Math.floor(raw.newCount)),
+    reviewedCount: Math.max(0, Math.floor(raw.reviewedCount)),
+  };
+}
+
 function parseSession(raw: unknown): GlobalSessionStateDTO | null {
   if (!isRecord(raw)) {
     return null;
@@ -106,9 +127,11 @@ function parseSession(raw: unknown): GlobalSessionStateDTO | null {
   if (!isFiniteNumber(raw.lastActivityAt) || !isFiniteNumber(raw.reviewStreakInCycle)) {
     return null;
   }
+  const dailyProgress = parseDailyProgress(raw.dailyProgress);
   return {
     lastActivityAt: raw.lastActivityAt,
     reviewStreakInCycle: Math.max(0, Math.floor(raw.reviewStreakInCycle)),
+    ...(dailyProgress ? { dailyProgress } : {}),
   };
 }
 

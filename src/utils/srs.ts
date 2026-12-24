@@ -68,11 +68,44 @@ export function createInitialCardState(id: string, rank: number): CardStateDTO {
   };
 }
 
+export function toLocalDateKey(timestamp: number = Date.now()): string {
+  const date = new Date(timestamp);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export function createInitialSessionState(now: number = Date.now()): GlobalSessionStateDTO {
   return {
     lastActivityAt: now,
     reviewStreakInCycle: 0,
+    dailyProgress: {
+      dateKey: toLocalDateKey(now),
+      newCount: 0,
+      reviewedCount: 0,
+    },
   };
+}
+
+/**
+ * Ensures `session.dailyProgress` is initialized for `now`'s local calendar date,
+ * resetting `newCount` and `reviewedCount` to 0 whenever the date changes.
+ */
+export function syncDailyProgressDate(
+  session: GlobalSessionStateDTO,
+  now: number = Date.now(),
+): boolean {
+  const todayKey = toLocalDateKey(now);
+  if (!session.dailyProgress || session.dailyProgress.dateKey !== todayKey) {
+    session.dailyProgress = {
+      dateKey: todayKey,
+      newCount: 0,
+      reviewedCount: 0,
+    };
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -130,8 +163,15 @@ export function applyStaleStateHygiene(
   session: GlobalSessionStateDTO,
   now: number = Date.now(),
 ): boolean {
+  let mutated = false;
+
+  if (session.dailyProgress && session.dailyProgress.dateKey !== toLocalDateKey(now)) {
+    syncDailyProgressDate(session, now);
+    mutated = true;
+  }
+
   if (session.lastActivityAt <= 0) {
-    return false;
+    return mutated;
   }
 
   const isStale =
@@ -139,10 +179,9 @@ export function applyStaleStateHygiene(
     hasCalendarDateChanged(session.lastActivityAt, now);
 
   if (!isStale) {
-    return false;
+    return mutated;
   }
 
-  let mutated = false;
   for (const card of Object.values(cards)) {
     if (card.lapsedToday) {
       card.lapsedToday = false;
@@ -204,8 +243,18 @@ export function gradeCard(
   rng: () => number = Math.random,
 ): CardStateDTO {
   const existing = cards[entry.id];
+  const isFirstTimeSeen = existing === undefined || existing.lastReviewedAt === null;
   const card: CardStateDTO = existing ?? createInitialCardState(entry.id, entry.rank);
   cards[entry.id] = card;
+
+  syncDailyProgressDate(session, now);
+  if (session.dailyProgress) {
+    if (isFirstTimeSeen) {
+      session.dailyProgress.newCount += 1;
+    } else {
+      session.dailyProgress.reviewedCount += 1;
+    }
+  }
 
   // Increment cardsSinceLapse on all other currently lapsed cards
   for (const other of Object.values(cards)) {

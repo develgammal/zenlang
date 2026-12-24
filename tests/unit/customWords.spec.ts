@@ -86,4 +86,26 @@ describe('customWords & backup validation', () => {
         ?.settings.speechRate,
     ).toBe(0.7);
   });
+
+  it('preserves valid session dailyProgress and tolerates legacy sessions without it', () => {
+    const withDaily = {
+      version: 1,
+      updatedAt: 1_700_000_000_000,
+      settings: createDefaultSettings(),
+      session: {
+        lastActivityAt: 1_700_000_000_000,
+        reviewStreakInCycle: 1,
+        dailyProgress: { dateKey: '2026-12-24', newCount: 4, reviewedCount: 6 },
+      },
+      cards: {},
+      customWords: [],
+    };
+
+    const validated = validatePersistedData(withDaily);
+    expect(validated?.session.dailyProgress).toEqual({
+      dateKey: '2026-12-24',
+      newCount: 4,
+      reviewedCount: 6,
+    });
+  });
 });

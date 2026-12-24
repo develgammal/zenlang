@@ -49,6 +49,10 @@ test.describe('ZenLang critical user journeys', () => {
     await page.clock.runFor(300);
     await page.keyboard.press('ArrowRight');
     await expect(cardShell).toHaveAttribute('data-stream-state', 'ENCODE');
+    await expect(page.getByTestId('daily-progress-widget')).toBeVisible();
+    await expect(page.getByTestId('daily-total-count')).toHaveText('1');
+    await expect(page.getByTestId('daily-progress-pie')).toBeVisible();
+    await expect(page.getByTestId('daily-new-percent')).toHaveText('100% new');
 
     const secondSpanishWord = await page.getByTestId('spanish-word').textContent();
     expect(secondSpanishWord).not.toBe(firstSpanishWord);
