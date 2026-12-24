@@ -566,29 +566,32 @@ describe('SRS Scheduler', () => {
       };
       const session = createInitialSessionState(day1);
 
-      // First-time word -> newCount = 1
+      // First-time word -> newCount = 1, recorded in newWordIds
       gradeCard(cards, session, word1!, 'remembered', day1, neutralRng);
       expect(session.dailyProgress).toEqual({
         dateKey: toLocalDateKey(day1),
         newCount: 1,
         reviewedCount: 0,
+        newWordIds: [word1!.id],
       });
 
-      // Previously seen word -> reviewedCount = 1
+      // Previously seen word -> reviewedCount = 1 (newWordIds unchanged)
       gradeCard(cards, session, word2!, 'remembered', day1 + 60_000, neutralRng);
       expect(session.dailyProgress).toEqual({
         dateKey: toLocalDateKey(day1),
         newCount: 1,
         reviewedCount: 1,
+        newWordIds: [word1!.id],
       });
 
-      // Stale-state hygiene on the next calendar day resets daily counts to 0
+      // Stale-state hygiene on the next calendar day resets daily counts & word list
       const changed = applyStaleStateHygiene(cards, session, day2);
       expect(changed).toBe(true);
       expect(session.dailyProgress).toEqual({
         dateKey: toLocalDateKey(day2),
         newCount: 0,
         reviewedCount: 0,
+        newWordIds: [],
       });
 
       // Grading word1 again on day2 (now previously seen) counts as reviewed for day2
@@ -597,6 +600,7 @@ describe('SRS Scheduler', () => {
         dateKey: toLocalDateKey(day2),
         newCount: 0,
         reviewedCount: 1,
+        newWordIds: [],
       });
     });
   });

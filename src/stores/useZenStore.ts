@@ -29,6 +29,17 @@ import { useStorageStore } from './useStorageStore';
 
 export const REVEAL_INPUT_DEBOUNCE_MS = 350;
 export const MAX_REPLAY_HALVINGS = 2;
+export const TRANSLATE_WINDOW_NAME = 'zenlang-lookup';
+
+export function buildGoogleTranslateUrl(spanishText: string): string {
+  const params = new URLSearchParams({
+    sl: 'es',
+    tl: 'en',
+    text: spanishText.trim(),
+    op: 'translate',
+  });
+  return `https://translate.google.com/?${params.toString()}`;
+}
 
 function computeReplayRate(baseRate: number, priorPlays: number): number {
   const halvings = Math.min(MAX_REPLAY_HALVINGS, Math.max(0, priorPlays));
@@ -70,6 +81,7 @@ export const useZenStore = defineStore('zen', () => {
   const encodeCycleId = ref<number>(0);
   const wordPlayCount = ref<number>(0);
   const sentencePlayCount = ref<number>(0);
+  const todayModalOpen = ref<boolean>(false);
 
   function resetReplayCounts(): void {
     wordPlayCount.value = 0;
@@ -97,6 +109,33 @@ export const useZenStore = defineStore('zen', () => {
     };
   });
 
+  const todayNewWords = computed<VocabEntryDTO[]>(() => {
+    const ids = session.value.dailyProgress?.newWordIds;
+    if (!ids || ids.length === 0) {
+      return [];
+    }
+    const entryById = new Map<string, VocabEntryDTO>();
+    for (const item of catalog.value) {
+      entryById.set(item.id, item);
+    }
+    const entries: VocabEntryDTO[] = [];
+    for (const id of ids) {
+      const found = entryById.get(id);
+      if (found) {
+        entries.push(found);
+      }
+    }
+    return entries;
+  });
+
+  function openTodayModal(): void {
+    todayModalOpen.value = true;
+  }
+
+  function closeTodayModal(): void {
+    todayModalOpen.value = false;
+  }
+
   function buildSnapshot(): PersistedDataDTO {
     return {
       version: 1,
@@ -105,7 +144,12 @@ export const useZenStore = defineStore('zen', () => {
       session: {
         ...session.value,
         ...(session.value.dailyProgress
-          ? { dailyProgress: { ...session.value.dailyProgress } }
+          ? {
+              dailyProgress: {
+                ...session.value.dailyProgress,
+                newWordIds: [...(session.value.dailyProgress.newWordIds ?? [])],
+              },
+            }
           : {}),
       },
       cards: cards.value,
@@ -175,6 +219,16 @@ export const useZenStore = defineStore('zen', () => {
     speakSpanish(phrase, settingsStore.settings.voiceURI, settingsStore.settings.speechRate);
   }
 
+  function openGoogleTranslate(spanishText?: string): void {
+    const text = spanishText ?? currentCard.value?.es;
+    if (!text || typeof window === 'undefined') {
+      return;
+    }
+    const url = buildGoogleTranslateUrl(text);
+    const popup = window.open(url, TRANSLATE_WINDOW_NAME);
+    popup?.focus();
+  }
+
   function loadNextEncodeCard(now: number = Date.now()): void {
     const selection = selectNextCard(
       catalog.value,
@@ -219,6 +273,7 @@ export const useZenStore = defineStore('zen', () => {
   function returnHome(): void {
     cancelSpeech();
     settingsStore.closeDrawer();
+    todayModalOpen.value = false;
     currentCard.value = null;
     currentCardSource.value = null;
     encodeEnteredAt.value = null;
@@ -555,11 +610,16 @@ export const useZenStore = defineStore('zen', () => {
     encodeCycleId,
     catalog,
     dailyProgress,
+    todayNewWords,
+    todayModalOpen,
+    openTodayModal,
+    closeTodayModal,
     hydrate,
     runWakeHygiene,
     speakCurrentWord,
     speakCurrentSentence,
     speakPreviewPhrase,
+    openGoogleTranslate,
     startStream,
     returnHome,
     enterMasked,

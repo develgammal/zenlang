@@ -84,13 +84,14 @@ export function createInitialSessionState(now: number = Date.now()): GlobalSessi
       dateKey: toLocalDateKey(now),
       newCount: 0,
       reviewedCount: 0,
+      newWordIds: [],
     },
   };
 }
 
 /**
  * Ensures `session.dailyProgress` is initialized for `now`'s local calendar date,
- * resetting `newCount` and `reviewedCount` to 0 whenever the date changes.
+ * resetting `newCount`, `reviewedCount`, and `newWordIds` whenever the date changes.
  */
 export function syncDailyProgressDate(
   session: GlobalSessionStateDTO,
@@ -102,8 +103,12 @@ export function syncDailyProgressDate(
       dateKey: todayKey,
       newCount: 0,
       reviewedCount: 0,
+      newWordIds: [],
     };
     return true;
+  }
+  if (!Array.isArray(session.dailyProgress.newWordIds)) {
+    session.dailyProgress.newWordIds = [];
   }
   return false;
 }
@@ -251,6 +256,11 @@ export function gradeCard(
   if (session.dailyProgress) {
     if (isFirstTimeSeen) {
       session.dailyProgress.newCount += 1;
+      const ids = session.dailyProgress.newWordIds ?? [];
+      if (!ids.includes(entry.id)) {
+        ids.push(entry.id);
+      }
+      session.dailyProgress.newWordIds = ids;
     } else {
       session.dailyProgress.reviewedCount += 1;
     }

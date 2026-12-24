@@ -95,7 +95,12 @@ describe('customWords & backup validation', () => {
       session: {
         lastActivityAt: 1_700_000_000_000,
         reviewStreakInCycle: 1,
-        dailyProgress: { dateKey: '2026-12-24', newCount: 4, reviewedCount: 6 },
+        dailyProgress: {
+          dateKey: '2026-12-24',
+          newCount: 4,
+          reviewedCount: 6,
+          newWordIds: ['es-0001', 'es-0002'],
+        },
       },
       cards: {},
       customWords: [],
@@ -106,6 +111,7 @@ describe('customWords & backup validation', () => {
       dateKey: '2026-12-24',
       newCount: 4,
       reviewedCount: 6,
+      newWordIds: ['es-0001', 'es-0002'],
     });
   });
 });

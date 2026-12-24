@@ -1,7 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSettingsStore } from '@/stores/useSettingsStore';
-import { REVEAL_INPUT_DEBOUNCE_MS, useZenStore } from '@/stores/useZenStore';
+import {
+  buildGoogleTranslateUrl,
+  REVEAL_INPUT_DEBOUNCE_MS,
+  TRANSLATE_WINDOW_NAME,
+  useZenStore,
+} from '@/stores/useZenStore';
 import { KNOWN_NEW_CARD_STAGE } from '@/utils/srs';
 
 describe('useZenStore', () => {
@@ -236,12 +241,14 @@ describe('useZenStore', () => {
     const day2 = new Date(2026, 4, 16, 8, 0, 0).getTime();
 
     zen.startStream(day1);
+    const firstWordId = zen.currentCard?.id;
     expect(zen.dailyProgress).toEqual({
       total: 0,
       newCount: 0,
       reviewedCount: 0,
       newPercent: 0,
     });
+    expect(zen.todayNewWords).toHaveLength(0);
 
     // Grade first unseen word via known -> new = 1, total = 1 (100% new)
     expect(zen.markKnownDuringEncode(day1 + REVEAL_INPUT_DEBOUNCE_MS + 10)).toBe(true);
@@ -251,8 +258,10 @@ describe('useZenStore', () => {
       reviewedCount: 0,
       newPercent: 100,
     });
+    expect(zen.todayNewWords.map((word) => word.id)).toEqual([firstWordId]);
 
     // Grade second unseen word via REVEAL -> new = 2, total = 2 (100% new)
+    const secondWordId = zen.currentCard?.id;
     zen.enterMasked();
     zen.enterReveal(day1 + 30_000);
     expect(zen.gradeCurrentCard('remembered', day1 + 30_000 + REVEAL_INPUT_DEBOUNCE_MS + 10)).toBe(
@@ -264,6 +273,7 @@ describe('useZenStore', () => {
       reviewedCount: 0,
       newPercent: 100,
     });
+    expect(zen.todayNewWords.map((word) => word.id)).toEqual([firstWordId, secondWordId]);
 
     // Seed next card as previously seen and due -> grading it increments reviewedCount (67% new)
     const nextCard = zen.currentCard;
@@ -289,8 +299,9 @@ describe('useZenStore', () => {
       reviewedCount: 1,
       newPercent: 67,
     });
+    expect(zen.todayNewWords).toHaveLength(2);
 
-    // Wake hygiene on the next calendar day resets all counters cleanly to 0
+    // Wake hygiene on the next calendar day resets all counters & word list cleanly
     zen.runWakeHygiene(day2);
     expect(zen.dailyProgress).toEqual({
       total: 0,
@@ -298,5 +309,25 @@ describe('useZenStore', () => {
       reviewedCount: 0,
       newPercent: 0,
     });
+    expect(zen.todayNewWords).toHaveLength(0);
+  });
+
+  it('opens the current Spanish word in Google Translate using a reusable named tab', () => {
+    const zen = useZenStore();
+    const focusSpy = vi.fn();
+    const openSpy = vi
+      .spyOn(window, 'open')
+      .mockReturnValue({ focus: focusSpy } as unknown as Window);
+
+    zen.startStream(1_700_000_000_000);
+    const word = zen.currentCard?.es ?? '';
+    expect(word.length).toBeGreaterThan(0);
+
+    zen.openGoogleTranslate();
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith(buildGoogleTranslateUrl(word), TRANSLATE_WINDOW_NAME);
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+
+    openSpy.mockRestore();
   });
 });

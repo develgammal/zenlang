@@ -113,10 +113,14 @@ function parseDailyProgress(raw: unknown): DailyProgressDTO | undefined {
   ) {
     return undefined;
   }
+  const newWordIds = Array.isArray(raw.newWordIds)
+    ? raw.newWordIds.filter((item): item is string => typeof item === 'string' && item.length > 0)
+    : [];
   return {
     dateKey: raw.dateKey,
     newCount: Math.max(0, Math.floor(raw.newCount)),
     reviewedCount: Math.max(0, Math.floor(raw.reviewedCount)),
+    newWordIds,
   };
 }
 

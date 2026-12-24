@@ -43,13 +43,20 @@ export function useKeyboardStream(): void {
       return;
     }
 
-    if (event.key === 'Escape' && settingsStore.drawerOpen) {
-      event.preventDefault();
-      settingsStore.closeDrawer();
-      return;
+    if (event.key === 'Escape') {
+      if (zenStore.todayModalOpen) {
+        event.preventDefault();
+        zenStore.closeTodayModal();
+        return;
+      }
+      if (settingsStore.drawerOpen) {
+        event.preventDefault();
+        settingsStore.closeDrawer();
+        return;
+      }
     }
 
-    if (settingsStore.drawerOpen || isEditableElement(event.target)) {
+    if (settingsStore.drawerOpen || zenStore.todayModalOpen || isEditableElement(event.target)) {
       return;
     }
 
@@ -60,11 +67,15 @@ export function useKeyboardStream(): void {
     const isArrowLeft = event.key === 'ArrowLeft';
     const isArrowUp = event.key === 'ArrowUp';
     const isArrowDown = event.key === 'ArrowDown';
+    const isTranslateKey = event.key === 'g' || event.key === 'G';
 
-    // Avoid firing duplicate Space/Enter action when a specific utility or active speaker button is focused
+    // Avoid firing duplicate Space/Enter action when a specific utility or active inline control is focused
     if ((isSpace || isEnter) && event.target instanceof HTMLButtonElement) {
       const roleAttr = event.target.dataset.zenControl;
-      if (roleAttr === 'utility' || (roleAttr === 'speaker' && state !== 'MASKED')) {
+      if (
+        roleAttr === 'utility' ||
+        ((roleAttr === 'speaker' || roleAttr === 'lookup') && state !== 'MASKED')
+      ) {
         return;
       }
     }
@@ -72,6 +83,12 @@ export function useKeyboardStream(): void {
     if (state === 'MASKED' && (isSpace || isArrowRight || isArrowLeft)) {
       event.preventDefault();
       zenStore.enterReveal();
+      return;
+    }
+
+    if ((state === 'ENCODE' || state === 'REVEAL') && isTranslateKey) {
+      event.preventDefault();
+      zenStore.openGoogleTranslate();
       return;
     }
 

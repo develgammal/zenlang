@@ -34,9 +34,24 @@ const isMasked = computed<boolean>(() => zenStore.streamState === 'MASKED');
 const isReveal = computed<boolean>(() => zenStore.streamState === 'REVEAL');
 const showSpanishContent = computed<boolean>(() => isEncode.value || isReveal.value);
 
+const dailyPiePath = computed<string>(() => {
+  const percent = zenStore.dailyProgress.newPercent;
+  if (percent <= 0 || percent >= 100) {
+    return '';
+  }
+  const cx = 12;
+  const cy = 12;
+  const r = 10;
+  const angle = (percent / 100) * Math.PI * 2;
+  const endX = cx + r * Math.sin(angle);
+  const endY = cy - r * Math.cos(angle);
+  const largeArc = percent > 50 ? 1 : 0;
+  return `M ${cx} ${cy} L ${cx} ${cy - r} A ${r} ${r} 0 ${largeArc} 1 ${endX.toFixed(3)} ${endY.toFixed(3)} Z`;
+});
+
 const { onTouchStart, onTouchEnd, onTouchCancel, wasRecentSwipe } = useSwipeStream({
   onSwipeRight: () => {
-    if (settingsStore.drawerOpen) {
+    if (settingsStore.drawerOpen || zenStore.todayModalOpen) {
       return;
     }
     if (isEncode.value) {
@@ -48,7 +63,7 @@ const { onTouchStart, onTouchEnd, onTouchCancel, wasRecentSwipe } = useSwipeStre
     }
   },
   onSwipeLeft: () => {
-    if (settingsStore.drawerOpen) {
+    if (settingsStore.drawerOpen || zenStore.todayModalOpen) {
       return;
     }
     if (isMasked.value) {
@@ -58,12 +73,12 @@ const { onTouchStart, onTouchEnd, onTouchCancel, wasRecentSwipe } = useSwipeStre
     }
   },
   onSwipeUp: () => {
-    if (!settingsStore.drawerOpen && showSpanishContent.value) {
+    if (!settingsStore.drawerOpen && !zenStore.todayModalOpen && showSpanishContent.value) {
       zenStore.speakCurrentWord();
     }
   },
   onSwipeDown: () => {
-    if (!settingsStore.drawerOpen && showSpanishContent.value) {
+    if (!settingsStore.drawerOpen && !zenStore.todayModalOpen && showSpanishContent.value) {
       zenStore.speakCurrentSentence();
     }
   },
@@ -85,6 +100,16 @@ function handleCardClick(): void {
 function handleSpeakClick(event: MouseEvent): void {
   event.stopPropagation();
   zenStore.speakCurrentWord();
+}
+
+function handleTranslateClick(event: MouseEvent): void {
+  event.stopPropagation();
+  zenStore.openGoogleTranslate();
+}
+
+function handleDailyProgressClick(event: MouseEvent): void {
+  event.stopPropagation();
+  zenStore.openTodayModal();
 }
 
 function handleSpeakSentenceClick(event: MouseEvent): void {
@@ -172,12 +197,49 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
           </span>
 
           <div class="card-inner" :class="{ 'card-inner--masked': isMasked }">
-            <!-- Spanish Word + Discrete Speaker -->
+            <!-- Spanish Word + Discrete Lookup & Speaker Controls -->
             <div
               class="spanish-block"
               :class="{ 'is-faded-out': !showSpanishContent }"
               :aria-hidden="!showSpanishContent"
             >
+              <button
+                id="translate-word-button"
+                type="button"
+                class="lookup-button"
+                data-zen-control="lookup"
+                data-testid="translate-word-button"
+                :tabindex="showSpanishContent ? 0 : -1"
+                :aria-label="
+                  isTouchDevice
+                    ? t('stage.translateWordTouch', { word: zenStore.currentCard.es })
+                    : t('stage.translateWord', { word: zenStore.currentCard.es })
+                "
+                :title="
+                  isTouchDevice
+                    ? t('stage.translateWordTouch', { word: zenStore.currentCard.es })
+                    : t('stage.translateWord', { word: zenStore.currentCard.es })
+                "
+                @mousedown.prevent
+                @click="handleTranslateClick"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M14 5h5v5" />
+                  <line x1="10" y1="14" x2="19" y2="5" />
+                  <path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
+                </svg>
+              </button>
+
               <p class="spanish-word" lang="es" data-testid="spanish-word">
                 {{ zenStore.currentCard.es }}
               </p>
@@ -468,49 +530,74 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
             <span>{{ t('stage.maskedHintSuffix') }}</span>
           </p>
 
-          <div
-            class="daily-progress"
-            role="status"
-            :aria-label="
-              t('stage.dailyProgress.aria', {
-                total: zenStore.dailyProgress.total,
-                percent: zenStore.dailyProgress.newPercent,
-                newCount: zenStore.dailyProgress.newCount,
-                reviewedCount: zenStore.dailyProgress.reviewedCount,
-              })
-            "
-            data-testid="daily-progress-widget"
-          >
-            <span class="daily-progress-total" data-testid="daily-total-count">
-              {{ zenStore.dailyProgress.total }}
-            </span>
-
-            <svg
-              class="daily-progress-pie"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              data-testid="daily-progress-pie"
+          <div class="daily-progress" data-testid="daily-progress-widget">
+            <div
+              v-if="zenStore.todayNewWords.length > 0 && !zenStore.todayModalOpen"
+              class="daily-hover-popover"
+              role="tooltip"
+              data-testid="daily-hover-popover"
             >
-              <circle class="daily-progress-pie-track" cx="12" cy="12" r="10" />
-              <circle
-                v-if="zenStore.dailyProgress.newPercent > 0"
-                class="daily-progress-pie-slice"
-                cx="12"
-                cy="12"
-                r="5"
-                pathLength="100"
-                :stroke-dasharray="`${zenStore.dailyProgress.newPercent} 100`"
-                transform="rotate(-90 12 12)"
-              />
-              <circle class="daily-progress-pie-ring" cx="12" cy="12" r="10" />
-            </svg>
+              <span class="daily-hover-title">{{ t('stage.dailyProgress.hoverTitle') }}</span>
+              <ul class="daily-hover-list">
+                <li
+                  v-for="word in zenStore.todayNewWords"
+                  :key="word.id"
+                  class="daily-hover-item"
+                  lang="es"
+                >
+                  {{ word.es }}
+                </li>
+              </ul>
+              <span class="daily-hover-hint">{{ t('stage.dailyProgress.hoverHint') }}</span>
+            </div>
 
-            <span class="daily-progress-percent" data-testid="daily-new-percent">
-              {{ zenStore.dailyProgress.newPercent }}%
-              <span class="daily-progress-new-label">{{ t('stage.dailyProgress.newLabel') }}</span>
-            </span>
+            <button
+              type="button"
+              class="daily-progress-trigger"
+              data-zen-control="utility"
+              :aria-label="
+                t('stage.dailyProgress.aria', {
+                  total: zenStore.dailyProgress.total,
+                  percent: zenStore.dailyProgress.newPercent,
+                  newCount: zenStore.dailyProgress.newCount,
+                  reviewedCount: zenStore.dailyProgress.reviewedCount,
+                })
+              "
+              data-testid="daily-progress-trigger"
+              @mousedown.prevent
+              @click="handleDailyProgressClick"
+            >
+              <span class="daily-progress-total" data-testid="daily-total-count">
+                {{ zenStore.dailyProgress.total }}
+              </span>
+
+              <svg
+                class="daily-progress-pie"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                data-testid="daily-progress-pie"
+              >
+                <circle class="daily-progress-pie-track" cx="12" cy="12" r="10" />
+                <circle
+                  v-if="zenStore.dailyProgress.newPercent >= 100"
+                  class="daily-progress-pie-fill"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                />
+                <path v-else-if="dailyPiePath" class="daily-progress-pie-fill" :d="dailyPiePath" />
+                <circle class="daily-progress-pie-ring" cx="12" cy="12" r="10" />
+              </svg>
+
+              <span class="daily-progress-percent" data-testid="daily-new-percent">
+                {{ zenStore.dailyProgress.newPercent }}%
+                <span class="daily-progress-new-label">
+                  {{ t('stage.dailyProgress.newLabel') }}
+                </span>
+              </span>
+            </button>
           </div>
         </div>
 
@@ -634,6 +721,129 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
       </section>
 
       <p v-else key="empty" class="empty-message">{{ t('stage.emptyCatalog') }}</p>
+    </Transition>
+
+    <!-- Today's New Words Scrollable Modal -->
+    <Transition name="zen-fade">
+      <div
+        v-if="zenStore.todayModalOpen"
+        class="today-modal-layer"
+        data-testid="today-words-modal-layer"
+        @click.self="zenStore.closeTodayModal()"
+      >
+        <div
+          class="today-modal-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="today-words-modal-title"
+          data-testid="today-words-modal"
+        >
+          <div class="today-modal-header">
+            <div class="today-modal-title-group">
+              <h2 id="today-words-modal-title" class="today-modal-title">
+                {{ t('stage.dailyProgress.modalTitle') }}
+              </h2>
+              <span class="today-modal-count">{{ zenStore.todayNewWords.length }}</span>
+            </div>
+            <button
+              type="button"
+              class="today-modal-close"
+              :aria-label="t('stage.dailyProgress.modalClose')"
+              data-testid="today-words-modal-close"
+              @click="zenStore.closeTodayModal()"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="today-modal-body" data-testid="today-words-modal-body">
+            <ul v-if="zenStore.todayNewWords.length > 0" class="today-words-list">
+              <li
+                v-for="word in zenStore.todayNewWords"
+                :key="word.id"
+                class="today-word-card"
+                data-testid="today-word-item"
+              >
+                <div class="today-word-top">
+                  <span class="today-word-es" lang="es">{{ word.es }}</span>
+                  <div class="today-word-actions">
+                    <button
+                      type="button"
+                      class="today-word-icon-button"
+                      :aria-label="t('stage.translateWordTouch', { word: word.es })"
+                      :title="t('stage.translateWordTouch', { word: word.es })"
+                      @click="zenStore.openGoogleTranslate(word.es)"
+                    >
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M14 5h5v5" />
+                        <line x1="10" y1="14" x2="19" y2="5" />
+                        <path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="today-word-icon-button"
+                      :aria-label="t('stage.speakWordTouch', { word: word.es })"
+                      :title="t('stage.speakWordTouch', { word: word.es })"
+                      @click="zenStore.speakPreviewPhrase(word.es)"
+                    >
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <p class="today-word-en">{{ word.en }}</p>
+                <div v-if="word.exampleEs || word.exampleEn" class="today-word-example">
+                  <p v-if="word.exampleEs" class="today-word-example-es" lang="es">
+                    {{ word.exampleEs }}
+                  </p>
+                  <p v-if="word.exampleEn" class="today-word-example-en">
+                    {{ word.exampleEn }}
+                  </p>
+                </div>
+              </li>
+            </ul>
+            <p v-else class="today-modal-empty" data-testid="today-words-empty">
+              {{ t('stage.dailyProgress.modalEmpty') }}
+            </p>
+          </div>
+        </div>
+      </div>
     </Transition>
   </main>
 </template>
@@ -763,6 +973,27 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
   color: var(--color-text-primary);
 }
 
+.lookup-button {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  opacity: 0.65;
+  transition:
+    opacity var(--transition-fade),
+    color var(--transition-fade),
+    background-color var(--transition-fade);
+}
+
+.lookup-button:hover {
+  opacity: 1;
+  color: var(--color-text-primary);
+  background-color: var(--color-surface-hover);
+}
+
 .speaker-button {
   height: 30px;
   padding: 0 0.45rem;
@@ -871,19 +1102,37 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
   position: absolute;
   bottom: var(--space-3);
   left: var(--space-4);
+  z-index: 2;
   margin: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+.daily-progress-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 0.25rem;
+  padding: 0.2rem 0.3rem;
+  border-radius: var(--radius-sm);
   font-size: 0.6875rem;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   color: var(--color-text-secondary);
   opacity: 0.72;
-  pointer-events: none;
+  cursor: pointer;
   user-select: none;
+  transition:
+    opacity var(--transition-fade),
+    background-color var(--transition-fade);
+}
+
+.daily-progress-trigger:hover,
+.daily-progress-trigger:focus-visible {
+  opacity: 1;
+  background-color: var(--color-surface-hover);
 }
 
 .daily-progress-total {
@@ -900,11 +1149,8 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
   fill: var(--color-timer-track);
 }
 
-.daily-progress-pie-slice {
-  fill: none;
-  stroke: var(--color-accent);
-  stroke-width: 10;
-  transition: stroke-dasharray var(--transition-fade);
+.daily-progress-pie-fill {
+  fill: var(--color-accent);
 }
 
 .daily-progress-pie-ring {
@@ -919,6 +1165,255 @@ function handleSpeakSentenceClick(event: MouseEvent): void {
 
 .daily-progress-new-label {
   color: var(--color-accent);
+}
+
+.daily-hover-popover {
+  position: absolute;
+  bottom: calc(100% + 0.45rem);
+  left: 0;
+  min-width: 9.5rem;
+  max-width: 15rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-bg);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--transition-fade),
+    visibility var(--transition-fade);
+}
+
+.daily-progress:hover .daily-hover-popover,
+.daily-progress:focus-within .daily-hover-popover {
+  opacity: 1;
+  visibility: visible;
+}
+
+.daily-hover-title {
+  font-size: 0.65rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.daily-hover-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 9.5rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.daily-hover-item {
+  font-family: var(--font-serif);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.daily-hover-hint {
+  padding-top: 0.2rem;
+  border-top: 1px solid var(--color-hairline);
+  font-size: 0.65rem;
+  color: var(--color-text-secondary);
+  opacity: 0.78;
+}
+
+/* Today's New Words Scrollable Modal */
+.today-modal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background-color: var(--color-backdrop);
+  backdrop-filter: blur(4px);
+}
+
+.today-modal-card {
+  width: 100%;
+  max-width: 30rem;
+  max-height: min(80dvh, 38rem);
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-bg);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.today-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.today-modal-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.today-modal-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 400;
+  color: var(--color-text-primary);
+}
+
+.today-modal-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  background-color: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.today-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+.today-modal-close:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-surface);
+}
+
+.today-modal-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 0.15rem;
+}
+
+.today-words-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.today-word-card {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  text-align: left;
+}
+
+.today-word-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.today-word-es {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  color: var(--color-text-primary);
+}
+
+.today-word-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex-shrink: 0;
+}
+
+.today-word-icon-button {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  opacity: 0.72;
+  transition:
+    opacity var(--transition-fade),
+    color var(--transition-fade),
+    background-color var(--transition-fade);
+}
+
+.today-word-icon-button:hover {
+  opacity: 1;
+  color: var(--color-text-primary);
+  background-color: var(--color-surface-hover);
+}
+
+.today-word-en {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.today-word-example {
+  margin-top: 0.25rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--color-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.today-word-example-es {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  color: var(--color-text-primary);
+}
+
+.today-word-example-en {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  color: var(--color-text-secondary);
+}
+
+.today-modal-empty {
+  margin: 0;
+  padding: var(--space-5) var(--space-3);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 
 .keycap {

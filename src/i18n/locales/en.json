@@ -15,6 +15,8 @@
     "playLabel": "Start",
     "speakWord": "Pronounce {word} (Up Arrow)",
     "speakWordTouch": "Pronounce {word} (Swipe Up)",
+    "translateWord": "Open {word} in Google Translate (G)",
+    "translateWordTouch": "Open {word} in Google Translate",
     "speakSentence": "Read example sentence aloud (Down Arrow)",
     "speakSentenceTouch": "Read example sentence aloud (Swipe Down)",
     "encodeHintSuffix": "known",
@@ -35,7 +37,12 @@
     "maskedTimerAria": "Time spent on hidden side",
     "dailyProgress": {
       "newLabel": "new",
-      "aria": "Today: {total} total, {percent}% new ({newCount} new, {reviewedCount} reviewed)"
+      "aria": "Today: {total} total, {percent}% new ({newCount} new, {reviewedCount} reviewed). Click to view today's new words.",
+      "hoverTitle": "New today",
+      "hoverHint": "Click for details",
+      "modalTitle": "New words today",
+      "modalClose": "Close new words list",
+      "modalEmpty": "No new words learned yet today."
     },
     "emptyCatalog": "No vocabulary available."
   },

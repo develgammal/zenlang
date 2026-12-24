@@ -24,6 +24,7 @@ test.describe('ZenLang critical user journeys', () => {
     expect(firstSpanishWord?.trim().length).toBeGreaterThan(0);
     await expect(page.getByTestId('english-cue')).toBeVisible();
     await expect(page.getByTestId('encode-timer-line')).toBeVisible();
+    await expect(page.getByTestId('translate-word-button')).toBeVisible();
     await expect(page.getByTestId('speak-word-button')).toBeVisible();
     await expect(page.getByTestId('speak-sentence-button')).toBeVisible();
 
@@ -53,6 +54,14 @@ test.describe('ZenLang critical user journeys', () => {
     await expect(page.getByTestId('daily-total-count')).toHaveText('1');
     await expect(page.getByTestId('daily-progress-pie')).toBeVisible();
     await expect(page.getByTestId('daily-new-percent')).toHaveText('100% new');
+
+    // Clicking the pie widget opens the scrollable modal with today's new words & translations
+    await page.getByTestId('daily-progress-trigger').click();
+    await expect(page.getByTestId('today-words-modal')).toBeVisible();
+    await expect(page.getByTestId('today-word-item')).toHaveCount(1);
+    await expect(page.getByTestId('today-word-item').first()).toContainText(firstSpanishWord ?? '');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('today-words-modal')).toBeHidden();
 
     const secondSpanishWord = await page.getByTestId('spanish-word').textContent();
     expect(secondSpanishWord).not.toBe(firstSpanishWord);

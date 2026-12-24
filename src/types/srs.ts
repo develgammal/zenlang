@@ -19,6 +19,7 @@ export interface DailyProgressDTO {
   dateKey: string;
   newCount: number;
   reviewedCount: number;
+  newWordIds?: string[];
 }
 
 export interface GlobalSessionStateDTO {
